@@ -15,7 +15,7 @@ psycopg2-binary>=2.9.13
 
 # Static File & Media Serving for Production
 whitenoise>=6.12.0
-pillow>=13.0.0
+Pillow>=10.0.0
 
 # Environment & Utilities
 python-dotenv>=1.2.4

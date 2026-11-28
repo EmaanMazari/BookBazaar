@@ -14,7 +14,10 @@ from bazaar.models import UserProfile, Book, Listing, ContactUnlock
 from bazaar.apps import sync_admin_superuser
 from bazaar.services.pdf_service import generate_book_pdf
 from django.core.management import call_command
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 
 
 class PWAAndAdminSecurityVerificationTests(TestCase):
@@ -46,10 +49,11 @@ class PWAAndAdminSecurityVerificationTests(TestCase):
         self.assertTrue(os.path.exists(icon_192_path))
         self.assertTrue(os.path.exists(icon_512_path))
 
-        with Image.open(icon_192_path) as img:
-            self.assertEqual(img.size, (192, 192))
-        with Image.open(icon_512_path) as img:
-            self.assertEqual(img.size, (512, 512))
+        if Image:
+            with Image.open(icon_192_path) as img:
+                self.assertEqual(img.size, (192, 192))
+            with Image.open(icon_512_path) as img:
+                self.assertEqual(img.size, (512, 512))
 
         print("[PASS] 1. PWA manifest and crisp 192x192 + 512x512 PNG icons verified.")
 

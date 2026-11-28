@@ -18,9 +18,10 @@ def sync_admin_superuser(*args, **kwargs):
     - If user does not exist or has no usable password, initializes with 'admin123'.
     - Ensures admin has is_superuser=True and is_staff=True.
     - Ensures admin UserProfile exists.
+    - Completely safe and non-blocking: wrapped in try-except so it never interrupts migrations or static builds.
     """
-    # Prevent running during test suites unless explicitly required
-    if 'test' in sys.argv or 'pytest' in sys.argv[0]:
+    # Prevent running during test suites, static collection, or migrations planning
+    if any(cmd in sys.argv for cmd in ['makemigrations', 'collectstatic', 'test', 'pytest']):
         return
 
     try:
@@ -78,15 +79,8 @@ def sync_admin_superuser(*args, **kwargs):
                 }
             )
 
-        # Idempotently ensure authentic Pakistani books catalog is seeded
-        if 'bazaar_listing' in existing_tables:
-            from bazaar.models import Listing
-            from django.core.management import call_command
-            if Listing.objects.filter(status='active').count() < 15:
-                call_command('seed_real_books')
-
     except Exception as e:
-        logger.debug(f"Admin superuser sync deferred: {e}")
+        logger.debug(f"Admin superuser sync notice: {e}")
 
 
 class BazaarConfig(AppConfig):
@@ -94,5 +88,8 @@ class BazaarConfig(AppConfig):
     name = 'bazaar'
 
     def ready(self):
-        # Register signal so admin password sync and book catalog seed run automatically after migrations
-        post_migrate.connect(sync_admin_superuser, sender=self)
+        try:
+            # Register signal so admin password sync runs automatically after migrations
+            post_migrate.connect(sync_admin_superuser, sender=self)
+        except Exception as e:
+            logger.debug(f"Signal registration notice: {e}")
