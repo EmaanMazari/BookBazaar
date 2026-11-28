@@ -163,6 +163,33 @@ def ads_txt_view(request):
     return HttpResponse("google.com, pub-2089287900015421, DIRECT, f08c47fec0942fa0\n", content_type="text/plain")
 
 
+def manifest_view(request):
+    """Serve PWA Web App Manifest at root URL (/manifest.json)"""
+    manifest_path = os.path.join(settings.BASE_DIR, 'static', 'manifest.json')
+    try:
+        with open(manifest_path, 'r', encoding='utf-8') as f:
+            content = f.read()
+        response = HttpResponse(content, content_type='application/manifest+json')
+        response['Cache-Control'] = 'public, max-age=3600'
+        return response
+    except Exception as e:
+        return JsonResponse({'error': 'Manifest file not found'}, status=404)
+
+
+def service_worker_view(request):
+    """Serve PWA Service Worker at root URL (/sw.js) with root scope permissions"""
+    sw_path = os.path.join(settings.BASE_DIR, 'static', 'sw.js')
+    try:
+        with open(sw_path, 'r', encoding='utf-8') as f:
+            content = f.read()
+        response = HttpResponse(content, content_type='application/javascript')
+        response['Service-Worker-Allowed'] = '/'
+        response['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        return response
+    except Exception as e:
+        return HttpResponse("// SW not found", content_type='application/javascript', status=404)
+
+
 def admin_view(request):
     """
     Admin Dashboard View with strict role-based access control.
@@ -171,6 +198,20 @@ def admin_view(request):
     """
     plat_settings = PlatformSetting.get_settings()
     error_message = None
+
+    # Ensure admin superuser password is synchronized if ADMIN_PASSWORD is set on Render
+    env_admin_pwd = os.environ.get("ADMIN_PASSWORD")
+    if env_admin_pwd:
+        try:
+            admin_user = User.objects.filter(username='admin').first()
+            if admin_user and not admin_user.check_password(env_admin_pwd):
+                admin_user.set_password(env_admin_pwd)
+                admin_user.is_superuser = True
+                admin_user.is_staff = True
+                admin_user.save()
+                logger.info("Admin password synced with ADMIN_PASSWORD environment variable.")
+        except Exception as e:
+            logger.debug(f"Admin sync check deferred: {e}")
 
     # Handle admin lock/logout request
     if request.GET.get('action') == 'logout':
@@ -1949,7 +1990,7 @@ def submit_seller_review(request):
     user = request.user
     buyer = getattr(user, 'profile', None) or UserProfile.objects.filter(user=user).first()
     if not buyer and not user.is_staff:
-        return Response({'error': 'User profile required.'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'error': 'Permission denied: User profile required to review seller.'}, status=status.HTTP_403_FORBIDDEN)
 
     unlock = None
     listing = None

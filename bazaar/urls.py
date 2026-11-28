@@ -17,6 +17,10 @@ urlpatterns = [
     path('ads.txt', views.ads_txt_view, name='ads_txt'),
     path('ads.txt/', views.ads_txt_view, name='ads_txt_slash'),
 
+    # PWA Web App Manifest & Service Worker (Android App Packaging)
+    path('manifest.json', views.manifest_view, name='manifest_json'),
+    path('sw.js', views.service_worker_view, name='service_worker'),
+
     # Auth & Profile APIs (Phase 1 & Phase 2)
     path('api/auth/register/', views.register_user, name='api_register'),
     path('api/auth/login/', views.login_user, name='api_login'),

@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Bookzy AI - Smart Book Marketplace & AI Reader Recommendations{% endblock %}</title>
 
+    <!-- Progressive Web App (PWA) Manifest & Meta Tags -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1d4ed8">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Bookzy AI">
+    <link rel="apple-touch-icon" href="/static/img/icons/icon-192x192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/static/img/icons/icon-192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="/static/img/icons/icon-512x512.png">
+
     <!-- Google AdSense Verification Script -->
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2089287900015421"
          crossorigin="anonymous"></script>
@@ -114,5 +125,20 @@
 
     <script src="/static/js/app.js"></script>
     {% block extra_scripts %}{% endblock %}
+
+    <!-- PWA Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js', { scope: '/' })
+                    .then(function(reg) {
+                        console.log('Bookzy AI ServiceWorker registered successfully. Scope:', reg.scope);
+                    })
+                    .catch(function(err) {
+                        console.warn('Bookzy AI ServiceWorker registration error:', err);
+                    });
+            });
+        }
+    </script>
 </body>
 </html>

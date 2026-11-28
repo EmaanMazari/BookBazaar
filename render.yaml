@@ -9,7 +9,7 @@ services:
     name: bookbazaar
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate && python manage.py seed_real_books
     startCommand: gunicorn bookbazaar_backend.wsgi:application
     envVars:
       - key: DATABASE_URL

@@ -24,12 +24,25 @@ class Command(BaseCommand):
 
         # 2. Admin User
         admin_user, created = User.objects.get_or_create(username='admin')
-        if created or not admin_user.has_usable_password():
+        env_admin_pwd = os.environ.get("ADMIN_PASSWORD")
+        if env_admin_pwd:
+            admin_user.set_password(env_admin_pwd)
+            admin_user.is_superuser = True
+            admin_user.is_staff = True
+            if not admin_user.email:
+                admin_user.email = 'admin@bookbazaar.pk'
+            admin_user.save()
+        elif created or not admin_user.has_usable_password():
             admin_user.set_password('admin123')
             admin_user.is_superuser = True
             admin_user.is_staff = True
             admin_user.email = 'admin@bookbazaar.pk'
             admin_user.save()
+        else:
+            if not (admin_user.is_superuser and admin_user.is_staff):
+                admin_user.is_superuser = True
+                admin_user.is_staff = True
+                admin_user.save(update_fields=['is_superuser', 'is_staff'])
 
         admin_profile, _ = UserProfile.objects.get_or_create(
             user=admin_user,
