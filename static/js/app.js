@@ -769,7 +769,7 @@ function createBookCardHtml(item, options = {}) {
                         <span class="px-3 py-1 bg-slate-100 text-slate-600 font-bold rounded-xl text-xs border border-slate-200">
                             SOLD
                         </span>
-                    ` : (isFree ? `
+                    ` : (isFree || item.has_uploaded_pdf || Boolean(item.pdf_url) ? `
                         <a href="/api/listings/${item.id}/download-pdf/" download 
                            onclick="event.stopPropagation()"
                            title="Download Soft Copy (PDF)"
@@ -778,8 +778,8 @@ function createBookCardHtml(item, options = {}) {
                             <span class="text-[11px]">Download PDF</span>
                         </a>
                         <button onclick="openUnlockModal(${item.id})" 
-                                class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs hover:shadow flex items-center gap-1 active:scale-95 cursor-pointer">
-                            <span>Claim</span>
+                                class="px-3 py-1.5 ${isFree ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'} text-white font-bold rounded-xl text-xs transition-colors shadow-xs hover:shadow flex items-center gap-1 active:scale-95 cursor-pointer">
+                            <span>${isFree ? 'Claim' : 'View Details'}</span>
                         </button>
                     ` : `
                         <button onclick="openUnlockModal(${item.id})" 
@@ -2130,7 +2130,7 @@ function openUnlockModal(listingId) {
     const pdfWrapper = document.getElementById('modal-pdf-download-wrapper');
     const pdfBtn = document.getElementById('modal-pdf-download-btn');
     if (pdfWrapper && pdfBtn) {
-        if (isFree) {
+        if (isFree || listing.has_uploaded_pdf || Boolean(listing.pdf_url)) {
             pdfBtn.href = `/api/listings/${listing.id}/download-pdf/`;
             pdfWrapper.classList.remove('hidden');
         } else {
@@ -4732,9 +4732,13 @@ async function handleCreateListingSubmit(e) {
     }
 
     try {
+        const reqHeaders = getAuthHeaders();
+        delete reqHeaders['Content-Type'];
+        delete reqHeaders['content-type'];
+
         const res = await fetch('/api/listings/create/', {
             method: 'POST',
-            headers: getAuthHeaders(),
+            headers: reqHeaders,
             body: formData
         });
 

@@ -159,6 +159,8 @@ class Listing(models.Model):
     photo_url = models.TextField(blank=True, default='')
     image = models.ImageField(upload_to='listings/', blank=True, null=True, help_text="Actual uploaded book photo")
     pdf_file = models.FileField(upload_to='book_pdfs/', blank=True, null=True, help_text="Optional soft copy PDF file")
+    pdf_binary = models.BinaryField(null=True, blank=True, help_text="Persistent PDF binary bytes stored directly in DB")
+    pdf_filename = models.CharField(max_length=255, blank=True, default="", help_text="Original uploaded PDF filename")
 
     @property
     def soft_copy_pdf(self):
