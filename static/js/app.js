@@ -4696,39 +4696,40 @@ async function handleCreateListingSubmit(e) {
         return;
     }
 
+    const form = document.getElementById('sell-book-form');
     const isFree = document.getElementById('sell-is-free-toggle')?.checked || false;
     const targetAgeGroup = document.getElementById('sell-age-group-select')?.value || 'all';
 
-    const formData = new FormData();
-    formData.append('seller_id', STATE.currentUser.id);
-    formData.append('isbn', document.getElementById('sell-isbn-input').value.trim());
-    formData.append('title', document.getElementById('sell-title-input').value.trim());
-    formData.append('author', document.getElementById('sell-author-input').value.trim());
-    formData.append('price', isFree ? '0' : document.getElementById('sell-price-input').value);
-    formData.append('is_free', isFree ? 'true' : 'false');
-    formData.append('target_age_group', targetAgeGroup);
-    formData.append('condition', document.getElementById('sell-condition-select').value);
-    formData.append('city', document.getElementById('sell-city-select').value);
-    formData.append('pickup_location', document.getElementById('sell-pickup-input').value);
-    formData.append('description', document.getElementById('sell-desc-input').value);
-    formData.append('category', document.getElementById('sell-category-select').value);
-    formData.append('education_board', document.getElementById('sell-board-select').value);
-    formData.append('grade_class', document.getElementById('sell-class-select').value);
-    formData.append('subject', document.getElementById('sell-subject-input').value.trim());
-    formData.append('photo_url', document.getElementById('sell-photo-input').value);
+    const formData = form ? new FormData(form) : new FormData();
+    formData.set('seller_id', STATE.currentUser.id);
+    formData.set('isbn', (document.getElementById('sell-isbn-input')?.value || '').trim());
+    formData.set('title', (document.getElementById('sell-title-input')?.value || '').trim());
+    formData.set('author', (document.getElementById('sell-author-input')?.value || '').trim());
+    formData.set('price', isFree ? '0' : (document.getElementById('sell-price-input')?.value || '0'));
+    formData.set('is_free', isFree ? 'true' : 'false');
+    formData.set('target_age_group', targetAgeGroup);
+    formData.set('condition', document.getElementById('sell-condition-select')?.value || 'Good');
+    formData.set('city', document.getElementById('sell-city-select')?.value || 'Islamabad');
+    formData.set('pickup_location', document.getElementById('sell-pickup-input')?.value || '');
+    formData.set('description', document.getElementById('sell-desc-input')?.value || '');
+    formData.set('category', document.getElementById('sell-category-select')?.value || 'General');
+    formData.set('education_board', document.getElementById('sell-board-select')?.value || 'Higher Education / University');
+    formData.set('grade_class', document.getElementById('sell-class-select')?.value || 'Bachelor / BS / Undergrad');
+    formData.set('subject', (document.getElementById('sell-subject-input')?.value || '').trim());
+    formData.set('photo_url', document.getElementById('sell-photo-input')?.value || '');
 
     const imageFile = window.currentBookPhotoFile || 
                       document.getElementById('sell-camera-file')?.files[0] || 
                       document.getElementById('sell-image-file')?.files[0];
     if (imageFile) {
-        formData.append('image', imageFile, imageFile.name || 'book_photo.jpg');
+        formData.set('image', imageFile, imageFile.name || 'book_photo.jpg');
     }
 
-    const pdfFileInput = document.getElementById('sell-pdf-file') || document.getElementById('sell-pdf-file-input');
-    const pdfFile = pdfFileInput?.files[0];
-    if (pdfFile) {
-        formData.append('soft_copy_pdf', pdfFile, pdfFile.name);
-        formData.append('pdf_file', pdfFile, pdfFile.name);
+    const pdfInput = document.getElementById('sell-pdf-file');
+    if (pdfInput && pdfInput.files && pdfInput.files.length > 0) {
+        formData.set('soft_copy_pdf', pdfInput.files[0]);
+        formData.set('pdf_file', pdfInput.files[0]);
+        formData.set('has_pdf_selected', '1');
     }
 
     try {
@@ -4769,6 +4770,7 @@ async function handleCreateListingSubmit(e) {
             if (pdfInput1) pdfInput1.value = '';
             const pdfInput2 = document.getElementById('sell-pdf-file-input');
             if (pdfInput2) pdfInput2.value = '';
+            document.getElementById('sell-pdf-selected-badge')?.classList.add('hidden');
             document.getElementById('sell-book-form')?.reset();
 
             if (data.interstitial_ad) {
@@ -4956,6 +4958,22 @@ function setupEventListeners() {
 
     const sellForm = document.getElementById('sell-book-form');
     if (sellForm) sellForm.addEventListener('submit', handleCreateListingSubmit);
+
+    const sellPdfInput = document.getElementById('sell-pdf-file');
+    if (sellPdfInput) {
+        sellPdfInput.addEventListener('change', (e) => {
+            const badge = document.getElementById('sell-pdf-selected-badge');
+            const display = document.getElementById('sell-pdf-filename-display');
+            if (e.target.files && e.target.files.length > 0) {
+                const file = e.target.files[0];
+                const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+                if (display) display.textContent = `${file.name} (${sizeMb} MB) — Ready to upload`;
+                if (badge) badge.classList.remove('hidden');
+            } else {
+                if (badge) badge.classList.add('hidden');
+            }
+        });
+    }
 
     // Wire top Hero and Quick Action buttons (Scan, Sell, Deals)
     const heroScanBtn = document.getElementById('hero-scan-btn');

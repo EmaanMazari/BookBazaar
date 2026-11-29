@@ -984,6 +984,7 @@ def create_listing(request):
     description = data.get('description', '')
     photo_url = data.get('photo_url', '')
     image_file = request.FILES.get('image')
+    has_pdf_selected = str(data.get('has_pdf_selected') or request.POST.get('has_pdf_selected') or '').strip()
     uploaded_pdf = request.FILES.get('soft_copy_pdf') or request.FILES.get('pdf_file')
 
     # Image validation
@@ -992,6 +993,12 @@ def create_listing(request):
             validate_image_file(image_file)
         except ValidationError as e:
             return Response({'error': str(e.message if hasattr(e, 'message') else e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Strict check: If user selected a PDF in the UI, verify server actually received the file
+    if has_pdf_selected == '1' and (not uploaded_pdf or uploaded_pdf.size == 0):
+        return Response({
+            'error': 'PDF file was not received by server. Please re-select the PDF and try again.'
+        }, status=status.HTTP_400_BAD_REQUEST)
 
     # Soft Copy PDF validation & binary extraction (Optional — up to 25MB)
     pdf_binary = None
@@ -1003,11 +1010,15 @@ def create_listing(request):
             return Response({'error': 'PDF file size exceeds 25MB limit.'}, status=status.HTTP_400_BAD_REQUEST)
         try:
             uploaded_pdf.seek(0)
-            pdf_binary = uploaded_pdf.read()
+            raw_bytes = uploaded_pdf.read()
+            if len(raw_bytes) == 0:
+                return Response({'error': 'Uploaded PDF file is empty (0 bytes). Please select a valid PDF.'}, status=status.HTTP_400_BAD_REQUEST)
+            pdf_binary = raw_bytes
             pdf_filename = uploaded_pdf.name
             uploaded_pdf.seek(0)
         except Exception as read_err:
             logger.warning(f"Could not read PDF bytes for listing: {read_err}")
+            return Response({'error': f'Failed to process uploaded PDF file: {read_err}'}, status=status.HTTP_400_BAD_REQUEST)
 
     board = data.get('education_board', 'Higher Education / University')
     grade_class = data.get('grade_class', 'Bachelor / BS / Undergrad')
@@ -1079,9 +1090,15 @@ def create_listing(request):
 
     logger.info(f"Listing created: id={listing.id}, book='{book.title}', seller={seller.full_name}")
 
+    listing_response_data = ListingSerializer(listing, context={'request': request}).data
+    listing_response_data['has_uploaded_pdf'] = bool(listing.pdf_binary or listing.pdf_file)
+    if listing.pdf_binary:
+        listing_response_data['pdf_url'] = f"/api/listings/{listing.id}/download-pdf/"
+
     return Response({
         'message': 'Listing created successfully!' if listing_status == 'active' else 'Listing submitted for admin approval.',
-        'listing': ListingSerializer(listing, context={'request': request}).data,
+        'listing': listing_response_data,
+        'has_uploaded_pdf': bool(listing.pdf_binary or listing.pdf_file),
         'interstitial_ad': ad_data
     }, status=status.HTTP_201_CREATED)
 
@@ -3888,12 +3905,25 @@ def download_listing_pdf(request, listing_id):
         except Exception as e:
             logger.warning(f"Failed to open uploaded PDF for listing {listing_id}, falling back to dynamic generation: {e}")
 
-    # 3. Last fallback: Dynamic generation
-    pdf_bytes = generate_book_pdf(listing)
-    response = HttpResponse(pdf_bytes, content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="{clean_filename}"'
-    response['Content-Length'] = len(pdf_bytes)
-    return response
+    # 3. Fallback: ONLY generate the fallback template PDF for the 6 seeded curriculum books
+    SEEDED_CURRICULUM_ISBNS = {
+        '978-969-900001-1',
+        '978-969-900002-8',
+        '978-969-900003-5',
+        '978-969-900004-2',
+        '978-969-900005-9',
+        '978-969-900006-6',
+    }
+    if listing.book and (listing.book.isbn in SEEDED_CURRICULUM_ISBNS or listing.book.isbn.startswith('978-969-90000')):
+        pdf_bytes = generate_book_pdf(listing)
+        response = HttpResponse(pdf_bytes, content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="{clean_filename}"'
+        response['Content-Length'] = len(pdf_bytes)
+        return response
+
+    return Response({
+        'error': f"No uploaded soft-copy PDF file is attached to listing #{listing.id} ('{listing.book.title}')."
+    }, status=status.HTTP_404_NOT_FOUND)
 
 
 @api_view(['GET'])
@@ -3942,10 +3972,23 @@ def download_book_pdf(request, book_id):
             except Exception:
                 pass
 
-    pdf_bytes = generate_book_pdf(listing or book)
-    response = HttpResponse(pdf_bytes, content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="{clean_filename}"'
-    response['Content-Length'] = len(pdf_bytes)
-    return response
+    SEEDED_CURRICULUM_ISBNS = {
+        '978-969-900001-1',
+        '978-969-900002-8',
+        '978-969-900003-5',
+        '978-969-900004-2',
+        '978-969-900005-9',
+        '978-969-900006-6',
+    }
+    if book.isbn in SEEDED_CURRICULUM_ISBNS or book.isbn.startswith('978-969-90000'):
+        pdf_bytes = generate_book_pdf(listing or book)
+        response = HttpResponse(pdf_bytes, content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="{clean_filename}"'
+        response['Content-Length'] = len(pdf_bytes)
+        return response
+
+    return Response({
+        'error': f"No uploaded soft-copy PDF file is attached to book '{book.title}'."
+    }, status=status.HTTP_404_NOT_FOUND)
 
 
