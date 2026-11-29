@@ -1683,6 +1683,21 @@ def ensure_demo_listings(force=False):
                     if needs_save:
                         listing.save(update_fields=['status', 'price', 'is_free', 'target_age_group', 'city', 'photo_url'])
 
+        try:
+            from bazaar.services.pdf_service import generate_book_pdf
+            from django.utils.text import slugify
+            for fl in Listing.objects.filter(is_free=True):
+                if fl.pdf_binary is None or len(fl.pdf_binary) == 0:
+                    try:
+                        fl.pdf_binary = generate_book_pdf(fl)
+                        if not fl.pdf_filename:
+                            fl.pdf_filename = f"{slugify(fl.book.title)}.pdf"
+                        fl.save(update_fields=['pdf_binary', 'pdf_filename'])
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
         final_count = Listing.objects.filter(status='active').count()
         logger.info(f"Bookzy AI auto-seed completed successfully. Active listings: {final_count}")
         return final_count

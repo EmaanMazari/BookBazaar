@@ -176,11 +176,28 @@ class ListingSerializer(serializers.ModelSerializer):
         return False
 
     def get_has_uploaded_pdf(self, obj):
-        return bool(obj.pdf_binary or obj.pdf_file)
+        has_file = bool(obj.pdf_file and str(obj.pdf_file).strip())
+        has_bin = False
+        if obj.pdf_binary is not None:
+            try:
+                has_bin = len(obj.pdf_binary) > 0
+            except Exception:
+                has_bin = bool(obj.pdf_binary)
+        return bool(has_bin or has_file)
 
     def get_has_pdf(self, obj):
         isbn = obj.book.isbn if obj.book else ''
-        return bool(obj.pdf_binary or obj.pdf_file or (isbn and (isbn in SEEDED_FREE_ISBNS or isbn.startswith('978-969-90000'))))
+        title = (obj.book.title if obj.book else '').lower()
+        has_file = bool(obj.pdf_file and str(obj.pdf_file).strip())
+        has_bin = False
+        if obj.pdf_binary is not None:
+            try:
+                has_bin = len(obj.pdf_binary) > 0
+            except Exception:
+                has_bin = bool(obj.pdf_binary)
+        is_seeded = bool(isbn and (isbn in SEEDED_FREE_ISBNS or isbn.startswith('978-969-90000')))
+        is_study_doc = bool(obj.is_free and (bool(obj.pdf_filename) or 'mcq' in title or 'guide' in title or 'notes' in title or 'pdf' in title or 'handbook' in title))
+        return bool(has_bin or has_file or is_seeded or is_study_doc)
 
     def get_pdf_url(self, obj):
         if self.get_has_pdf(obj):

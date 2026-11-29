@@ -769,7 +769,7 @@ function createBookCardHtml(item, options = {}) {
                         <span class="px-3 py-1 bg-slate-100 text-slate-600 font-bold rounded-xl text-xs border border-slate-200">
                             SOLD
                         </span>
-                    ` : (item.has_pdf === true ? `
+                    ` : (Boolean(item.has_pdf) ? `
                         <a href="${item.pdf_url || `/api/listings/${item.id}/download-pdf/`}" download 
                            onclick="event.stopPropagation()"
                            title="Download Soft Copy (PDF)"
@@ -2135,7 +2135,7 @@ function openUnlockModal(listingId) {
     const pdfWrapper = document.getElementById('modal-pdf-download-wrapper');
     const pdfBtn = document.getElementById('modal-pdf-download-btn');
     if (pdfWrapper && pdfBtn) {
-        if (listing.has_pdf === true) {
+        if (Boolean(listing.has_pdf)) {
             pdfBtn.href = listing.pdf_url || `/api/listings/${listing.id}/download-pdf/`;
             pdfWrapper.classList.remove('hidden');
         } else {
@@ -4730,10 +4730,12 @@ async function handleCreateListingSubmit(e) {
         formData.set('image', imageFile, imageFile.name || 'book_photo.jpg');
     }
 
-    const pdfInput = document.getElementById('sell-pdf-file');
-    if (pdfInput && pdfInput.files && pdfInput.files.length > 0) {
-        formData.set('soft_copy_pdf', pdfInput.files[0]);
-        formData.set('pdf_file', pdfInput.files[0]);
+    const pdfFile = window.currentSelectedPdfFile || 
+                    document.getElementById('sell-pdf-file')?.files?.[0] || 
+                    document.getElementById('sell-pdf-file-input')?.files?.[0];
+    if (pdfFile) {
+        formData.set('soft_copy_pdf', pdfFile, pdfFile.name || 'document.pdf');
+        formData.set('pdf_file', pdfFile, pdfFile.name || 'document.pdf');
         formData.set('has_pdf_selected', '1');
     }
 
@@ -4771,6 +4773,7 @@ async function handleCreateListingSubmit(e) {
 
             // Clean up photo preview, pdf input, and form
             removeBookPhoto();
+            window.currentSelectedPdfFile = null;
             const pdfInput1 = document.getElementById('sell-pdf-file');
             if (pdfInput1) pdfInput1.value = '';
             const pdfInput2 = document.getElementById('sell-pdf-file-input');
@@ -4964,6 +4967,7 @@ function setupEventListeners() {
     const sellForm = document.getElementById('sell-book-form');
     if (sellForm) sellForm.addEventListener('submit', handleCreateListingSubmit);
 
+    window.currentSelectedPdfFile = null;
     const sellPdfInput = document.getElementById('sell-pdf-file');
     if (sellPdfInput) {
         sellPdfInput.addEventListener('change', (e) => {
@@ -4971,10 +4975,12 @@ function setupEventListeners() {
             const display = document.getElementById('sell-pdf-filename-display');
             if (e.target.files && e.target.files.length > 0) {
                 const file = e.target.files[0];
+                window.currentSelectedPdfFile = file;
                 const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
                 if (display) display.textContent = `${file.name} (${sizeMb} MB) — Ready to upload`;
                 if (badge) badge.classList.remove('hidden');
             } else {
+                window.currentSelectedPdfFile = null;
                 if (badge) badge.classList.add('hidden');
             }
         });

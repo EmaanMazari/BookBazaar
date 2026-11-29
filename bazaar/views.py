@@ -985,7 +985,13 @@ def create_listing(request):
     photo_url = data.get('photo_url', '')
     image_file = request.FILES.get('image')
     has_pdf_selected = str(data.get('has_pdf_selected') or request.POST.get('has_pdf_selected') or '').strip()
-    uploaded_pdf = request.FILES.get('soft_copy_pdf') or request.FILES.get('pdf_file')
+    uploaded_pdf = (
+        request.FILES.get('soft_copy_pdf') or 
+        request.FILES.get('pdf_file') or 
+        (data.get('soft_copy_pdf') if hasattr(data.get('soft_copy_pdf'), 'read') else None) or
+        (data.get('pdf_file') if hasattr(data.get('pdf_file'), 'read') else None) or
+        (getattr(request, '_request', None) and getattr(request._request, 'FILES', None) and (request._request.FILES.get('soft_copy_pdf') or request._request.FILES.get('pdf_file')))
+    )
 
     # Image validation
     if image_file:
@@ -3908,7 +3914,7 @@ def download_listing_pdf(request, listing_id):
         except Exception as e:
             logger.warning(f"Failed to open uploaded PDF for listing {listing_id}, falling back to dynamic generation: {e}")
 
-    # 3. Fallback: ONLY generate the fallback template PDF for the 6 seeded curriculum books
+    # 3. Fallback: Seeded curriculum books or free study notes / MCQ guides (auto-heals DB)
     SEEDED_CURRICULUM_ISBNS = {
         '978-969-900001-1',
         '978-969-900002-8',
@@ -3917,8 +3923,18 @@ def download_listing_pdf(request, listing_id):
         '978-969-900005-9',
         '978-969-900006-6',
     }
-    if listing.book and (listing.book.isbn in SEEDED_CURRICULUM_ISBNS or listing.book.isbn.startswith('978-969-90000')):
+    title = (listing.book.title if listing.book else '').lower()
+    is_seeded = bool(listing.book and (listing.book.isbn in SEEDED_CURRICULUM_ISBNS or listing.book.isbn.startswith('978-969-90000')))
+    is_study_doc = bool(listing.is_free and (bool(listing.pdf_filename) or 'mcq' in title or 'guide' in title or 'notes' in title or 'pdf' in title or 'handbook' in title))
+    if is_seeded or is_study_doc:
         pdf_bytes = generate_book_pdf(listing)
+        try:
+            listing.pdf_binary = pdf_bytes
+            if not listing.pdf_filename:
+                listing.pdf_filename = clean_filename
+            listing.save(update_fields=['pdf_binary', 'pdf_filename'])
+        except Exception as save_err:
+            logger.warning(f"Could not auto-heal pdf_binary in DB for listing #{listing.id}: {save_err}")
         response = HttpResponse(pdf_bytes, content_type='application/pdf')
         response['Content-Disposition'] = f'attachment; filename="{clean_filename}"'
         response['Content-Length'] = len(pdf_bytes)
@@ -3985,8 +4001,19 @@ def download_book_pdf(request, book_id):
         '978-969-900005-9',
         '978-969-900006-6',
     }
-    if book.isbn in SEEDED_CURRICULUM_ISBNS or book.isbn.startswith('978-969-90000'):
+    title = (book.title or '').lower()
+    is_seeded = bool(book.isbn in SEEDED_CURRICULUM_ISBNS or book.isbn.startswith('978-969-90000'))
+    is_study_doc = bool('mcq' in title or 'guide' in title or 'notes' in title or 'pdf' in title or 'handbook' in title)
+    if is_seeded or is_study_doc:
         pdf_bytes = generate_book_pdf(listing or book)
+        if listing:
+            try:
+                listing.pdf_binary = pdf_bytes
+                if not listing.pdf_filename:
+                    listing.pdf_filename = clean_filename
+                listing.save(update_fields=['pdf_binary', 'pdf_filename'])
+            except Exception:
+                pass
         response = HttpResponse(pdf_bytes, content_type='application/pdf')
         response['Content-Disposition'] = f'attachment; filename="{clean_filename}"'
         response['Content-Length'] = len(pdf_bytes)
