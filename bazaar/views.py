@@ -984,7 +984,7 @@ def create_listing(request):
     description = data.get('description', '')
     photo_url = data.get('photo_url', '')
     image_file = request.FILES.get('image')
-    pdf_file = request.FILES.get('pdf_file')
+    pdf_file = request.FILES.get('soft_copy_pdf') or request.FILES.get('pdf_file')
 
     # Image validation
     if image_file:
@@ -993,12 +993,12 @@ def create_listing(request):
         except ValidationError as e:
             return Response({'error': str(e.message if hasattr(e, 'message') else e)}, status=status.HTTP_400_BAD_REQUEST)
 
-    # Soft Copy PDF validation (Optional)
+    # Soft Copy PDF validation (Optional — up to 25MB)
     if pdf_file:
         if not pdf_file.name.lower().endswith('.pdf'):
             return Response({'error': 'Uploaded soft copy must be a valid .pdf file.'}, status=status.HTTP_400_BAD_REQUEST)
-        if pdf_file.size > 15 * 1024 * 1024:
-            return Response({'error': 'PDF file size exceeds 15MB limit.'}, status=status.HTTP_400_BAD_REQUEST)
+        if pdf_file.size > 25 * 1024 * 1024:
+            return Response({'error': 'PDF file size exceeds 25MB limit.'}, status=status.HTTP_400_BAD_REQUEST)
 
     board = data.get('education_board', 'Higher Education / University')
     grade_class = data.get('grade_class', 'Bachelor / BS / Undergrad')
@@ -1170,6 +1170,14 @@ def edit_listing(request, listing_id):
         except ValidationError as e:
             return Response({'error': str(e.message if hasattr(e, 'message') else e)}, status=status.HTTP_400_BAD_REQUEST)
         listing.image = img
+
+    if 'soft_copy_pdf' in request.FILES or 'pdf_file' in request.FILES:
+        uploaded_pdf = request.FILES.get('soft_copy_pdf') or request.FILES.get('pdf_file')
+        if not uploaded_pdf.name.lower().endswith('.pdf'):
+            return Response({'error': 'Uploaded soft copy must be a valid .pdf file.'}, status=status.HTTP_400_BAD_REQUEST)
+        if uploaded_pdf.size > 25 * 1024 * 1024:
+            return Response({'error': 'PDF file size exceeds 25MB limit.'}, status=status.HTTP_400_BAD_REQUEST)
+        listing.pdf_file = uploaded_pdf
 
     if 'status' in data:
         if data['status'] in dict(Listing.STATUS_CHOICES):
@@ -3818,17 +3826,33 @@ def get_ai_price_advice(request):
 def download_listing_pdf(request, listing_id):
     """
     Downloads soft copy PDF for a book listing:
-    - If donor attached a real .pdf file, serves that directly.
+    - If donor attached a real .pdf file, serves that exact uploaded PDF file directly.
     - Otherwise, dynamically generates a valid, clean digital soft-copy PDF.
     Zero broken downloads guaranteed.
     """
     listing = get_object_or_404(Listing, id=listing_id)
     safe_title = slugify(listing.book.title) or f"bookzy_book_{listing.id}"
-    safe_filename = f"{safe_title}_softcopy.pdf"
+    safe_filename = f"{safe_title}.pdf"
 
-    if listing.pdf_file and listing.pdf_file.name:
+    pdf_field = getattr(listing, 'soft_copy_pdf', None) or listing.pdf_file
+    if pdf_field and pdf_field.name:
         try:
-            return FileResponse(listing.pdf_file.open('rb'), content_type='application/pdf', as_attachment=True, filename=safe_filename)
+            pdf_path = getattr(pdf_field, 'path', None)
+            if pdf_path and os.path.exists(pdf_path):
+                file_size = os.path.getsize(pdf_path)
+                response = FileResponse(open(pdf_path, 'rb'), content_type='application/pdf', as_attachment=True, filename=safe_filename)
+                response['Content-Length'] = file_size
+                response['Content-Disposition'] = f'attachment; filename="{safe_filename}"'
+                return response
+            elif pdf_field.storage and pdf_field.storage.exists(pdf_field.name):
+                f = pdf_field.open('rb')
+                response = FileResponse(f, content_type='application/pdf', as_attachment=True, filename=safe_filename)
+                try:
+                    response['Content-Length'] = pdf_field.size
+                except Exception:
+                    pass
+                response['Content-Disposition'] = f'attachment; filename="{safe_filename}"'
+                return response
         except Exception as e:
             logger.warning(f"Failed to open uploaded PDF for listing {listing_id}, falling back to dynamic generation: {e}")
 
@@ -3848,13 +3872,30 @@ def download_book_pdf(request, book_id):
     book = get_object_or_404(Book, id=book_id)
     listing = Listing.objects.filter(book=book, pdf_file__isnull=False).exclude(pdf_file='').first()
     safe_title = slugify(book.title) or f"bookzy_book_{book.id}"
-    safe_filename = f"{safe_title}_softcopy.pdf"
+    safe_filename = f"{safe_title}.pdf"
 
-    if listing and listing.pdf_file and listing.pdf_file.name:
-        try:
-            return FileResponse(listing.pdf_file.open('rb'), content_type='application/pdf', as_attachment=True, filename=safe_filename)
-        except Exception:
-            pass
+    if listing:
+        pdf_field = getattr(listing, 'soft_copy_pdf', None) or listing.pdf_file
+        if pdf_field and pdf_field.name:
+            try:
+                pdf_path = getattr(pdf_field, 'path', None)
+                if pdf_path and os.path.exists(pdf_path):
+                    file_size = os.path.getsize(pdf_path)
+                    response = FileResponse(open(pdf_path, 'rb'), content_type='application/pdf', as_attachment=True, filename=safe_filename)
+                    response['Content-Length'] = file_size
+                    response['Content-Disposition'] = f'attachment; filename="{safe_filename}"'
+                    return response
+                elif pdf_field.storage and pdf_field.storage.exists(pdf_field.name):
+                    f = pdf_field.open('rb')
+                    response = FileResponse(f, content_type='application/pdf', as_attachment=True, filename=safe_filename)
+                    try:
+                        response['Content-Length'] = pdf_field.size
+                    except Exception:
+                        pass
+                    response['Content-Disposition'] = f'attachment; filename="{safe_filename}"'
+                    return response
+            except Exception:
+                pass
 
     pdf_bytes = generate_book_pdf(listing or book)
     response = HttpResponse(pdf_bytes, content_type='application/pdf')

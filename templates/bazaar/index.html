@@ -1117,20 +1117,20 @@
                             </div>
                         </div>
 
-                        <!-- 📥 Soft Copy PDF File Upload (Revealed when "Donate This Book for Free" is checked) -->
-                        <div id="sell-pdf-upload-box" class="hidden bg-emerald-50/70 border border-emerald-300 rounded-xl p-3 transition-all">
+                        <!-- 📄 Soft Copy PDF File Upload Box (Always Visibly Available) -->
+                        <div id="sell-pdf-upload-box" class="bg-blue-50/60 border border-blue-200 rounded-xl p-3 transition-all">
                             <div class="flex items-center justify-between mb-1.5">
-                                <label class="block text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-file-pdf text-rose-600"></i>
-                                    <span>Soft Copy PDF File (Optional)</span>
+                                <label class="block text-xs font-bold text-slate-800 flex items-center gap-1.5" for="sell-pdf-file">
+                                    <i class="fa-solid fa-file-pdf text-rose-600 text-sm"></i>
+                                    <span>📄 Soft Copy PDF File (Optional — up to 25MB)</span>
                                 </label>
-                                <span class="text-[10px] text-emerald-800 font-semibold bg-emerald-100 px-2 py-0.5 rounded-full">PDF up to 15MB</span>
+                                <span class="text-[10px] text-blue-700 font-semibold bg-blue-100 px-2 py-0.5 rounded-full">PDF up to 25MB</span>
                             </div>
-                            <p class="text-[11px] text-emerald-800 mb-2 leading-tight">
-                                Attach a digital PDF version of this book so students can read or download it directly.
+                            <p class="text-[11px] text-slate-600 mb-2 leading-tight">
+                                Upload a real textbook/notes PDF so students can download and read it directly.
                             </p>
-                            <input type="file" id="sell-pdf-file-input" accept=".pdf,application/pdf" 
-                                   class="w-full text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 file:cursor-pointer cursor-pointer bg-white p-1 rounded-lg border border-emerald-200">
+                            <input type="file" id="sell-pdf-file" name="soft_copy_pdf" accept="application/pdf,.pdf" 
+                                   class="w-full text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 file:cursor-pointer cursor-pointer bg-white p-1.5 rounded-lg border border-slate-300">
                         </div>
 
                         <button type="submit" id="sell-submit-btn" class="w-full py-3 bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700 text-white rounded-xl text-xs font-extrabold shadow-md flex items-center justify-center gap-2 transition-all">

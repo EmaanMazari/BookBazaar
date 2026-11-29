@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand
 from django.contrib.auth.models import User
+from django.db.models import Q
 from bazaar.models import UserProfile, Book, Listing
 from decimal import Decimal
 from django.utils import timezone
@@ -444,8 +445,24 @@ class Command(BaseCommand):
                 '978-969-900006-6',
             }
             try:
-                stale_free_listings = Listing.objects.filter(is_free=True).exclude(book__isbn__in=valid_free_isbns)
+                # Remove old dummy free listings (Bachon Ki Kahaniyan, Peer-e-Kamil Free, General Science Class 4, Class 5 English, etc.)
+                old_dummy_isbns = [
+                    '9789695840208',
+                    '9789695840215',
+                    '9789695840222',
+                    '9789695840239',
+                    '9789694370019',
+                    '9789695840406',
+                    '9789388902731',
+                ]
+                Listing.objects.filter(is_free=True, book__isbn__in=old_dummy_isbns).update(is_free=False)
+
+                stale_free_listings = Listing.objects.filter(is_free=True).exclude(
+                    Q(book__isbn__in=valid_free_isbns) | Q(pdf_file__isnull=False)
+                )
                 for sfl in stale_free_listings:
+                    if sfl.seller and sfl.seller.user and not sfl.seller.user.username.startswith(('ali_', 'zainab_', 'fatima_', 'usman_', 'ayesha_', 'bilal_')):
+                        continue
                     b_ref = sfl.book
                     sfl.delete()
                     if b_ref.listings.count() == 0 and b_ref.isbn.startswith('978-969-9'):

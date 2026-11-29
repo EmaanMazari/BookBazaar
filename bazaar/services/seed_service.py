@@ -10,17 +10,17 @@ logger = logging.getLogger('bazaar')
 
 # Target realistic Pakistani textbooks, storybooks, novels, history & free donations
 DEMO_TEXTBOOKS = [
-    # --- FREE DONATED BOOKS (Community Giveaways - Rs. 0) ---
+    # --- PUNJAB PRIMARY & SECONDARY TEXTBOOKS ---
     {
         'isbn': '9789695840208',
         'seller_username': 'ali_seller',
         'condition': 'Good',
-        'price': Decimal('0.00'),
-        'is_free': True,
+        'price': Decimal('60.00'),
+        'is_free': False,
         'target_age_group': 'kids',
         'city': 'Lahore',
         'pickup': 'Anarkali / Old Campus PU Gate',
-        'desc': 'Community book donation for deserving students. Official English textbook for Class 5 by Punjab Textbook Board. Completely intact pages with clean exercises.',
+        'desc': 'Official English textbook for Class 5 by Punjab Textbook Board. Completely intact pages with clean exercises.',
         'photo': 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500&auto=format&fit=crop&q=80',
         'is_sponsored': False,
         'views': 125
@@ -29,12 +29,12 @@ DEMO_TEXTBOOKS = [
         'isbn': '9789695840215',
         'seller_username': 'zainab_rwp',
         'condition': 'Like New',
-        'price': Decimal('0.00'),
-        'is_free': True,
+        'price': Decimal('140.00'),
+        'is_free': False,
         'target_age_group': 'teens',
         'city': 'Rawalpindi',
         'pickup': 'Satellite Town / Gordon College Gate',
-        'desc': 'Free giveaway for intermediate college students. Covers vectors, equilibrium, motion, work and energy, circular motion, fluid dynamics, and thermodynamics.',
+        'desc': 'Physics textbook for intermediate college students. Covers vectors, equilibrium, motion, work and energy, circular motion, fluid dynamics, and thermodynamics.',
         'photo': 'https://images.unsplash.com/photo-1632571401005-458e9d244591?w=500&auto=format&fit=crop&q=80',
         'is_sponsored': False,
         'views': 210
@@ -43,12 +43,12 @@ DEMO_TEXTBOOKS = [
         'isbn': '9789695840222',
         'seller_username': 'fatima_z',
         'condition': 'Like New',
-        'price': Decimal('0.00'),
-        'is_free': True,
+        'price': Decimal('80.00'),
+        'is_free': False,
         'target_age_group': 'kids',
         'city': 'Islamabad',
         'pickup': 'F-6 Super Market / National Library',
-        'desc': 'Free book donation for young children. Illustrated Urdu moral stories with colorful characters promoting honesty, sharing, and kindness.',
+        'desc': 'Urdu moral stories collection for young children. Illustrated stories promoting honesty, sharing, and kindness.',
         'photo': 'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500&auto=format&fit=crop&q=80',
         'is_sponsored': False,
         'views': 185
@@ -57,12 +57,12 @@ DEMO_TEXTBOOKS = [
         'isbn': '9789695840239',
         'seller_username': 'usman_mul',
         'condition': 'Good',
-        'price': Decimal('0.00'),
-        'is_free': True,
+        'price': Decimal('70.00'),
+        'is_free': False,
         'target_age_group': 'kids',
         'city': 'Multan',
         'pickup': 'Bahauddin Zakariya University (BZU) Gate 1',
-        'desc': 'Free donation copy for primary school students. Includes plants, human body, ecosystems, matter and energy. Donated to help primary school students.',
+        'desc': 'General Science Class 4 textbook for primary school students. Includes plants, human body, ecosystems, matter and energy.',
         'photo': 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=500&auto=format&fit=crop&q=80',
         'is_sponsored': False,
         'views': 95
@@ -981,18 +981,18 @@ DEMO_TEXTBOOKS = [
     },
 
     # ========================================================
-    # 🎁 FREE DONATED BOOKS (Community Giveaways - Rs. 0)
+    # 📚 NOVELS & URDU LITERATURE (Affordable Student Copies)
     # ========================================================
     {
         'isbn': '9789694370019',
         'seller_username': 'ayesha_khi',
         'condition': 'Good',
-        'price': Decimal('0.00'),
-        'is_free': True,
+        'price': Decimal('420.00'),
+        'is_free': False,
         'target_age_group': 'young_adult',
         'city': 'Karachi',
         'pickup': 'NED University / Gulshan-e-Iqbal',
-        'desc': 'Community book donation: Peer-e-Kamil reading copy. Passing it forward for another avid novel reader. 100% free giveaway.',
+        'desc': 'Pre-loved reading copy of Umera Ahmed masterpiece Peer-e-Kamil.',
         'photo': 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500&auto=format&fit=crop&q=80',
         'is_sponsored': False,
         'views': 240
@@ -1001,12 +1001,12 @@ DEMO_TEXTBOOKS = [
         'isbn': '9789695840406',
         'seller_username': 'bilal_bwp',
         'condition': 'Good',
-        'price': Decimal('0.00'),
-        'is_free': True,
+        'price': Decimal('90.00'),
+        'is_free': False,
         'target_age_group': 'kids',
         'city': 'Bahawalpur',
         'pickup': 'IUB Abbasia Campus / Model Town B',
-        'desc': 'Free community storybook for kids: Taleem-o-Tarbiyat moral stories collection. Donated to inspire young readers to read books.',
+        'desc': 'Pre-loved storybook for kids: Taleem-o-Tarbiyat moral stories collection.',
         'photo': 'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500&auto=format&fit=crop&q=80',
         'is_sponsored': False,
         'views': 180
@@ -1325,12 +1325,12 @@ DEMO_TEXTBOOKS = [
         'isbn': '9789388902731',
         'seller_username': 'bilal_bwp',
         'condition': 'Good',
-        'price': Decimal('0.00'),
-        'is_free': True,
+        'price': Decimal('2200.00'),
+        'is_free': False,
         'target_age_group': 'young_adult',
         'city': 'Bahawalpur',
         'pickup': 'Quaid-e-Azam Medical College (QAMC) / Circular Road Bahawalpur',
-        'desc': 'BD Chaurasia\'s Human Anatomy (Vol 1–3 Set: Upper Limb, Lower Limb, Head & Neck). Donated 100% FREE for deserving 1st year MBBS medical students at QAMC Bahawalpur.',
+        'desc': 'BD Chaurasia\'s Human Anatomy (Vol 1–3 Set: Upper Limb, Lower Limb, Head & Neck). Clean, highlighted copy for 1st year MBBS medical students at QAMC Bahawalpur.',
         'photo': 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=500&auto=format&fit=crop&q=80',
         'is_sponsored': False,
         'views': 310

@@ -4397,7 +4397,11 @@ function toggleSellFreeDonation(isFree) {
         }
         if (applyBtn) applyBtn.classList.add('hidden');
         const pdfBox = document.getElementById('sell-pdf-upload-box');
-        if (pdfBox) pdfBox.classList.remove('hidden');
+        if (pdfBox) {
+            pdfBox.classList.remove('hidden');
+            pdfBox.classList.add('border-emerald-300', 'bg-emerald-50/70');
+            pdfBox.classList.remove('border-blue-200', 'bg-blue-50/60');
+        }
     } else {
         if (priceInput) {
             priceInput.readOnly = false;
@@ -4418,9 +4422,9 @@ function toggleSellFreeDonation(isFree) {
         if (applyBtn) applyBtn.classList.remove('hidden');
         const pdfBox = document.getElementById('sell-pdf-upload-box');
         if (pdfBox) {
-            pdfBox.classList.add('hidden');
-            const pdfInput = document.getElementById('sell-pdf-file-input');
-            if (pdfInput) pdfInput.value = '';
+            pdfBox.classList.remove('hidden');
+            pdfBox.classList.remove('border-emerald-300', 'bg-emerald-50/70');
+            pdfBox.classList.add('border-blue-200', 'bg-blue-50/60');
         }
     }
 }
@@ -4720,8 +4724,10 @@ async function handleCreateListingSubmit(e) {
         formData.append('image', imageFile, imageFile.name || 'book_photo.jpg');
     }
 
-    const pdfFile = document.getElementById('sell-pdf-file-input')?.files[0];
-    if (pdfFile && isFree) {
+    const pdfFileInput = document.getElementById('sell-pdf-file') || document.getElementById('sell-pdf-file-input');
+    const pdfFile = pdfFileInput?.files[0];
+    if (pdfFile) {
+        formData.append('soft_copy_pdf', pdfFile, pdfFile.name);
         formData.append('pdf_file', pdfFile, pdfFile.name);
     }
 
@@ -4755,10 +4761,10 @@ async function handleCreateListingSubmit(e) {
 
             // Clean up photo preview, pdf input, and form
             removeBookPhoto();
-            const pdfBox = document.getElementById('sell-pdf-upload-box');
-            if (pdfBox) pdfBox.classList.add('hidden');
-            const pdfInput = document.getElementById('sell-pdf-file-input');
-            if (pdfInput) pdfInput.value = '';
+            const pdfInput1 = document.getElementById('sell-pdf-file');
+            if (pdfInput1) pdfInput1.value = '';
+            const pdfInput2 = document.getElementById('sell-pdf-file-input');
+            if (pdfInput2) pdfInput2.value = '';
             document.getElementById('sell-book-form')?.reset();
 
             if (data.interstitial_ad) {

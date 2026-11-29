@@ -201,10 +201,10 @@ KNOWN_CATALOG = {
         'cover_image': 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?w=500&auto=format&fit=crop&q=80',
         'original_retail_price': 1200.00
     },
-    # --- FREE DONATED BOOKS (Community Giveaways - Rs. 0) ---
+    # --- PUNJAB PRIMARY & SECONDARY TEXTBOOKS ---
     '9789695840208': {
         'isbn': '9789695840208',
-        'title': 'Punjab Textbook Board English Class 5 (Free Community Donation)',
+        'title': 'Punjab Textbook Board English Class 5',
         'author': 'Punjab Curriculum and Textbook Board (PCTB)',
         'publisher': 'Punjab Curriculum and Textbook Board, Lahore',
         'edition': 'Single National Curriculum',
@@ -213,13 +213,13 @@ KNOWN_CATALOG = {
         'grade_class': 'Primary & Middle (Class 1-8)',
         'target_age_group': 'kids',
         'subject': 'English',
-        'description': 'Free community book donation for deserving students. Official English textbook for Class 5 by Punjab Textbook Board. Completely intact pages with clean exercises.',
+        'description': 'Official English textbook for Class 5 by Punjab Textbook Board. Completely intact pages with clean exercises.',
         'cover_image': 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500&auto=format&fit=crop&q=80',
         'original_retail_price': 180.00
     },
     '9789695840215': {
         'isbn': '9789695840215',
-        'title': 'Physics for Class 11 (FSc Pre-Engineering Part-1) [Free Community Giveaway]',
+        'title': 'Physics for Class 11 (FSc Pre-Engineering Part-1)',
         'author': 'Prof. Dr. M. Zakria Butt, Punjab Board',
         'publisher': 'Punjab Curriculum and Textbook Board, Lahore',
         'edition': 'PTB Curriculum',
@@ -228,13 +228,13 @@ KNOWN_CATALOG = {
         'grade_class': 'Intermediate / FSc / ICS (11th - 12th)',
         'target_age_group': 'teens',
         'subject': 'Physics',
-        'description': 'Free giveaway for intermediate college students. Covers vectors, equilibrium, motion, work and energy, circular motion, fluid dynamics, and thermodynamics.',
+        'description': 'Physics textbook for intermediate college students. Covers vectors, equilibrium, motion, work and energy, circular motion, fluid dynamics, and thermodynamics.',
         'cover_image': 'https://images.unsplash.com/photo-1632571401005-458e9d244591?w=500&auto=format&fit=crop&q=80',
         'original_retail_price': 380.00
     },
     '9789695840222': {
         'isbn': '9789695840222',
-        'title': 'Bachon Ki Kahaniyan — Urdu Story Book (Free Giveaway)',
+        'title': 'Bachon Ki Kahaniyan — Urdu Story Book',
         'author': 'Ferozsons Children Classics',
         'publisher': 'Ferozsons Publishers, Lahore',
         'edition': 'Illustrated Color Edition',
@@ -243,13 +243,13 @@ KNOWN_CATALOG = {
         'grade_class': 'Primary & Middle (Class 1-8)',
         'target_age_group': 'kids',
         'subject': 'Kids Stories',
-        'description': 'Free book donation for young children. Illustrated Urdu moral stories with colorful characters promoting honesty, sharing, and kindness.',
+        'description': 'Urdu moral stories collection for young children. Illustrated stories promoting honesty, sharing, and kindness.',
         'cover_image': 'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500&auto=format&fit=crop&q=80',
         'original_retail_price': 250.00
     },
     '9789695840239': {
         'isbn': '9789695840239',
-        'title': 'General Science Class 4 Punjab Textbook Board (Free Donation)',
+        'title': 'General Science Class 4 (Punjab Textbook Board)',
         'author': 'Punjab Curriculum and Textbook Board, Lahore',
         'publisher': 'Punjab Curriculum and Textbook Board, Lahore',
         'edition': 'Single National Curriculum',
@@ -1509,35 +1509,35 @@ KNOWN_CATALOG = {
     },
 
     # ========================================================
-    # 🎁 FREE DONATION COMMUNITY COPIES
+    # 📚 POPULAR URDU NOVELS & CHILDREN'S CLASSICS
     # ========================================================
     '9789694370019': {
         'isbn': '9789694370019',
-        'title': 'Peer-e-Kamil (Community Reading Copy - Free Giveaway)',
+        'title': 'Peer-e-Kamil (پیر کامل) — Reading Copy',
         'author': 'Umera Ahmed (عمیرہ احمد)',
         'publisher': 'Ilm-o-Irfan Publishers, Lahore',
-        'edition': 'Community Circulating Edition',
+        'edition': 'Reading Edition',
         'category': 'Novels',
         'education_board': 'General / None',
         'grade_class': 'General Reading',
         'target_age_group': 'young_adult',
         'subject': 'Urdu Spiritual Fiction',
-        'description': 'Free donated copy passed forward by a graduated university student to share with other avid readers. In clean readable condition. 100% free community giveaway.',
+        'description': 'Pre-loved reading copy of Umera Ahmed masterpiece Peer-e-Kamil.',
         'cover_image': 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500&auto=format&fit=crop&q=80',
         'original_retail_price': 950.00
     },
     '9789695840406': {
         'isbn': '9789695840406',
-        'title': "Taleem-o-Tarbiyat Children's Stories (Free Donation for Kids)",
+        'title': "Taleem-o-Tarbiyat Children's Stories",
         'author': 'Ferozsons Children Writers Guild',
         'publisher': 'Ferozsons Lahore',
-        'edition': 'Free Children Edition',
+        'edition': 'Children Edition',
         'category': 'Story Books',
         'education_board': 'General / None',
         'grade_class': 'Primary & Middle (Class 1-8)',
         'target_age_group': 'kids',
         'subject': 'Moral Stories for Young Readers',
-        'description': 'Free community donation copy of illustrated Urdu moral stories. Given away to encourage young children to read and develop positive character values.',
+        'description': 'Illustrated Urdu moral stories for young children promoting honesty, kindness, and character.',
         'cover_image': 'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500&auto=format&fit=crop&q=80',
         'original_retail_price': 300.00
     }
