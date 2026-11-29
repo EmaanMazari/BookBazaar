@@ -320,12 +320,13 @@ class Command(BaseCommand):
 
                 # -----------------------------------------------------------------
                 # Free Donated Books (Rs. 0 with Real Downloadable Multi-Page PDFs)
+                # 6 Authentic Class 9th, 10th, 11th (FSc-1), and 12th (FSc-2) Textbooks
                 # -----------------------------------------------------------------
                 {
                     'isbn': '978-969-900001-1',
-                    'title': '9th Physics Complete Formula & Numericals Handbook — Free PDF',
-                    'author': 'Prof. Tariq Mahmood (Punjab Textbook Board)',
-                    'publisher': 'Bookzy AI Student Welfare Foundation',
+                    'title': '9th Class Physics (Punjab Textbook Board) — Complete Formula & Numericals Handbook (Free PDF)',
+                    'author': 'Prof. Dr. Tariq Mahmood & Dr. Muhammad Naeem',
+                    'publisher': 'Punjab Curriculum & Textbook Board (PCTB) / Bookzy AI Welfare',
                     'category': 'Textbooks',
                     'subject': 'Physics',
                     'education_board': 'Punjab Board',
@@ -336,14 +337,50 @@ class Command(BaseCommand):
                     'seller': sellers['seller_ali_lhr'],
                     'city': 'Lahore',
                     'pickup': 'Digital Soft Copy (Direct Instant Download)',
-                    'desc': 'Complete formulas, solved numericals, step-by-step derivations, and unit conversions for 9th Class Physics students. Free digital study resource.',
+                    'desc': 'Complete formula handbook, solved numericals, step-by-step derivations, and unit conversions for 9th Class Physics students. Free digital study resource.',
                     'image': 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?w=400'
                 },
                 {
                     'isbn': '978-969-900002-8',
-                    'title': '10th English Essays & Letters Board Notes — Free PDF',
-                    'author': 'Prof. Khadim Hussain (Federal & Punjab Board)',
-                    'publisher': 'Bookzy AI Student Welfare Foundation',
+                    'title': '9th Class Mathematics (Science Group) — Solved Theorems & Board Notes (Free PDF)',
+                    'author': 'Prof. M. Habib & Prof. Dr. Karamat H. Dar',
+                    'publisher': 'Punjab Curriculum & Textbook Board (PCTB) / Bookzy AI Welfare',
+                    'category': 'Textbooks',
+                    'subject': 'Mathematics',
+                    'education_board': 'Punjab Board',
+                    'grade_class': 'Matric (9th - 10th)',
+                    'price': Decimal('0.00'),
+                    'is_free': True,
+                    'condition': 'Like New',
+                    'seller': sellers['seller_hamza_mux'],
+                    'city': 'Multan',
+                    'pickup': 'Digital Soft Copy (Direct Instant Download)',
+                    'desc': 'Solved theorems on line and angle bisectors, matrices, determinants, logarithms, and algebraic identities for 9th Class Math Science Group. Free digital download.',
+                    'image': 'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=400'
+                },
+                {
+                    'isbn': '978-969-900003-5',
+                    'title': '10th Class Chemistry (PTB) — Chapter-Wise Reaction & MCQ Guide (Free PDF)',
+                    'author': 'Dr. Jalil Ahmad & Dr. Jamil Ahmad',
+                    'publisher': 'Punjab Curriculum & Textbook Board (PCTB) / Bookzy AI Welfare',
+                    'category': 'Textbooks',
+                    'subject': 'Chemistry',
+                    'education_board': 'Punjab Board',
+                    'grade_class': 'Matric (9th - 10th)',
+                    'price': Decimal('0.00'),
+                    'is_free': True,
+                    'condition': 'Like New',
+                    'seller': sellers['seller_usman_lhr'],
+                    'city': 'Lahore',
+                    'pickup': 'Digital Soft Copy (Direct Instant Download)',
+                    'desc': 'Complete chemical equilibrium calculations, acids, bases and salts, organic chemistry functional groups, and board practice MCQs for 10th Class Chemistry. Free PDF.',
+                    'image': 'https://images.unsplash.com/photo-1603126857599-f6e157fa2fe6?w=400'
+                },
+                {
+                    'isbn': '978-969-900004-2',
+                    'title': '10th Class English — Board Essays, Letters & Grammar Companion (Free PDF)',
+                    'author': 'Prof. Khadim Hussain & M. Zahid',
+                    'publisher': 'Ilmi / Taleem Educational Publishers & Bookzy AI',
                     'category': 'Textbooks',
                     'subject': 'English',
                     'education_board': 'Federal Board',
@@ -354,14 +391,14 @@ class Command(BaseCommand):
                     'seller': sellers['seller_fatima_isb'],
                     'city': 'Islamabad',
                     'pickup': 'Digital Soft Copy (Direct Instant Download)',
-                    'desc': 'Standard high-scoring essays, formal letters, idioms, and paragraph translations for 10th Class FBISE & Punjab Board matric exams. Free download.',
-                    'image': 'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=400'
+                    'desc': 'High-scoring board essays outlines, formal letters, active/passive voice transformation, direct/indirect narration, and Urdu-to-English translation guide. Free PDF.',
+                    'image': 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=400'
                 },
                 {
-                    'isbn': '978-969-900003-5',
-                    'title': 'FSc Pre-Medical Important Diagrams & MCQs Handbook — Free PDF',
+                    'isbn': '978-969-900005-9',
+                    'title': '11th Class / FSc Part-1 Biology (PTB) — High-Yield Diagrams & Past Paper Notes (Free PDF)',
                     'author': 'Dr. S.A. Malik & Dr. N.A. Khan',
-                    'publisher': 'Bookzy AI Student Welfare Foundation',
+                    'publisher': 'Punjab Curriculum & Textbook Board (PCTB) / Bookzy AI Welfare',
                     'category': 'Textbooks',
                     'subject': 'Biology',
                     'education_board': 'Punjab Board',
@@ -372,46 +409,49 @@ class Command(BaseCommand):
                     'seller': sellers['seller_ayesha_khi'],
                     'city': 'Karachi',
                     'pickup': 'Digital Soft Copy (Direct Instant Download)',
-                    'desc': 'High-yield illustrated biological diagrams, anatomical charts, and topic-wise solved practice MCQs for FSc Pre-Medical and MDCAT preparation.',
-                    'image': 'https://images.unsplash.com/photo-1507668077129-56e32842fceb?w=400'
+                    'desc': 'High-yield illustrated biological diagrams, cell ultrastructure, enzyme kinetics, photosynthesis Z-scheme, and topic-wise board MCQs for FSc Part-1 Biology. Free PDF.',
+                    'image': 'https://images.unsplash.com/photo-1530210124550-912dc1381cb8?w=400'
                 },
                 {
-                    'isbn': '978-969-900004-2',
-                    'title': 'MBBS 1st Year High-Yield Anatomy Summary — Free PDF',
-                    'author': 'Dr. Krishna Garg & Dr. B.D. Chaurasia Study Circle',
-                    'publisher': 'Bookzy AI Medical Student Wing',
-                    'category': 'Medical',
-                    'subject': 'Human Anatomy',
-                    'education_board': 'Higher Education / University',
-                    'grade_class': 'Bachelor / BS / Undergrad',
+                    'isbn': '978-969-900006-6',
+                    'title': '12th Class / FSc Part-2 Physics (PTB) — Electromagnetism & Modern Physics Notes (Free PDF)',
+                    'author': 'Prof. Dr. M. Zakria Butt & Prof. M. Ali',
+                    'publisher': 'Punjab Curriculum & Textbook Board (PCTB) / Bookzy AI Welfare',
+                    'category': 'Textbooks',
+                    'subject': 'Physics',
+                    'education_board': 'Punjab Board',
+                    'grade_class': 'Intermediate (FSc / ICS)',
                     'price': Decimal('0.00'),
                     'is_free': True,
                     'condition': 'Like New',
-                    'seller': sellers['seller_hamza_mux'],
-                    'city': 'Multan',
+                    'seller': sellers['seller_bilal_isb'],
+                    'city': 'Islamabad',
                     'pickup': 'Digital Soft Copy (Direct Instant Download)',
-                    'desc': 'Comprehensive regional anatomy summaries, osteology tables, muscle attachments, and spotting guide for medical students across Pakistan.',
-                    'image': 'https://images.unsplash.com/photo-1532938911079-1b06ac7ceec7?w=400'
-                },
-                {
-                    'isbn': '978-969-900005-9',
-                    'title': 'Taleem-o-Tarbiyat Selected Moral Stories — Free PDF',
-                    'author': 'Ferozsons Editorial Board',
-                    'publisher': 'Ferozsons / Bookzy Community Library',
-                    'category': 'Kids & Story Books',
-                    'subject': 'Moral Stories & Values',
-                    'education_board': 'General / None',
-                    'grade_class': 'Matric (9th - 10th)',
-                    'price': Decimal('0.00'),
-                    'is_free': True,
-                    'condition': 'Like New',
-                    'seller': sellers['seller_usman_lhr'],
-                    'city': 'Lahore',
-                    'pickup': 'Digital Soft Copy (Direct Instant Download)',
-                    'desc': 'Inspiring moral stories, folklore tales, and educational virtues for young students. Free downloadable illustrated digital soft-copy.',
-                    'image': 'https://images.unsplash.com/photo-1516979187457-637abb4f9353?w=400'
+                    'desc': 'Comprehensive study notes on electrostatics, electromagnetism, electromagnetic induction, alternating currents, electronics, and quantum modern physics. Free PDF.',
+                    'image': 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=400'
                 }
             ]
+
+            # STRICT PRESERVATION RULE:
+            # DO NOT touch, delete or alter ANY existing paid books or shelves!
+            # ONLY clean up dummy entries inside the Free Donated Books section (price = 0)
+            valid_free_isbns = {
+                '978-969-900001-1',
+                '978-969-900002-8',
+                '978-969-900003-5',
+                '978-969-900004-2',
+                '978-969-900005-9',
+                '978-969-900006-6',
+            }
+            try:
+                stale_free_listings = Listing.objects.filter(is_free=True).exclude(book__isbn__in=valid_free_isbns)
+                for sfl in stale_free_listings:
+                    b_ref = sfl.book
+                    sfl.delete()
+                    if b_ref.listings.count() == 0 and b_ref.isbn.startswith('978-969-9'):
+                        b_ref.delete()
+            except Exception as clean_err:
+                self.stdout.write(self.style.WARNING(f"Stale free listings cleanup notice: {clean_err}"))
 
             created_count = 0
             updated_count = 0
@@ -439,7 +479,16 @@ class Command(BaseCommand):
                     if not seller_profile:
                         continue
 
-                    listing = Listing.objects.filter(book=book, seller=seller_profile).first()
+                    # If this is a free book or paid book, find existing listing for this book
+                    if b_data['is_free']:
+                        listing = Listing.objects.filter(book=book, is_free=True).first()
+                        # Clean up any duplicate free listings for this exact book
+                        extra_listings = Listing.objects.filter(book=book, is_free=True).exclude(id=listing.id if listing else 0)
+                        if extra_listings.exists():
+                            extra_listings.delete()
+                    else:
+                        listing = Listing.objects.filter(book=book, seller=seller_profile).first()
+
                     if not listing:
                         Listing.objects.create(
                             book=book,

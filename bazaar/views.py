@@ -10,7 +10,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse, HttpResponse, FileResponse
 from django.utils.text import slugify
 from django.utils import timezone
-from django.db import transaction
+from django.db import transaction, OperationalError
 from django.db.models import Q, Avg, Sum, Count, F
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -320,24 +320,43 @@ def register_user(request):
     if UserProfile.objects.filter(phone_number=phone_clean).exists():
         return Response({'error': 'This mobile number is already registered. Please Sign In.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    username = f"user_{phone_clean}"
-    if User.objects.filter(username=username).exists():
-        username = f"user_{phone_clean}_{random.randint(100, 999)}"
+    # Use atomic block with retry on transient SQLite lock
+    import time
+    user = None
+    profile = None
+    max_retries = 3
 
-    # create_user securely hashes password
-    user = User.objects.create_user(username=username, password=password)
-    user.first_name = full_name
-    user.save()
+    for attempt in range(max_retries):
+        try:
+            with transaction.atomic():
+                username = f"user_{phone_clean}"
+                if User.objects.filter(username=username).exists():
+                    username = f"user_{phone_clean}_{random.randint(100, 999)}"
 
-    profile = UserProfile.objects.create(
-        user=user,
-        phone_number=phone_clean,
-        full_name=full_name,
-        city=city,
-        campus_or_area=campus,
-        user_type=user_type,
-        wallet_balance=Decimal('100.00')  # Welcome initial credit
-    )
+                # create_user securely hashes password
+                user = User.objects.create_user(username=username, password=password)
+                user.first_name = full_name
+                user.save()
+
+                profile = UserProfile.objects.create(
+                    user=user,
+                    phone_number=phone_clean,
+                    full_name=full_name,
+                    city=city,
+                    campus_or_area=campus,
+                    user_type=user_type,
+                    wallet_balance=Decimal('100.00')  # Welcome initial credit
+                )
+            break
+        except OperationalError as op_err:
+            if attempt < max_retries - 1:
+                time.sleep(0.15)
+                continue
+            logger.error(f"OperationalError during user registration: {op_err}")
+            return Response({'error': 'Database busy. Please try clicking Complete Registration again.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except Exception as e:
+            logger.error(f"Error during registration: {e}")
+            return Response({'error': f'Registration failed: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
         django_login(request, user, backend='django.contrib.auth.backends.ModelBackend')
@@ -1367,12 +1386,43 @@ def request_contact_unlock(request):
     if buyer == seller or (listing.seller.user and buyer.user and listing.seller.user == buyer.user) or (listing.seller.user and request.user.is_authenticated and listing.seller.user == request.user):
         return Response({'error': 'You cannot unlock contact details for your own book listing.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    # Automatically honor Free Trial for eligible buyers or explicit free_trial gateway
-    trial_status = get_buyer_trial_status(buyer)
-    if trial_status['is_free_trial'] or (payment_method or '').lower() in ['free_trial', 'free', 'trial'] or str(data.get('amount')) == '0':
-        payment_method = 'free_trial'
+    # 1. Option A — Check for Free Student Promo Coupon (Zero-Payment Deal Done)
+    coupon_code = str(data.get('coupon_code') or data.get('coupon') or '').strip().upper()
+    VALID_COUPONS = {'BOOKZYFREE', 'IUB100', 'FREE50', 'STUDENTFREE', 'WELCOME50'}
 
-    transaction_id = data.get('transaction_id') or data.get('tid', '')
+    if coupon_code:
+        if coupon_code in VALID_COUPONS:
+            payment_method = 'coupon'
+            transaction_id = f"CPN-{coupon_code}-{random.randint(1000, 9999)}"
+        else:
+            return Response({'error': f"Invalid promo coupon '{coupon_code}'. Valid codes: BOOKZYFREE, IUB100, FREE50."}, status=status.HTTP_400_BAD_REQUEST)
+    else:
+        # 2. Check 2 Free Trial Unlocks rule (Rs. 0 for first 2 unlocks)
+        trial_status = get_buyer_trial_status(buyer)
+        if trial_status['is_free_trial'] or (payment_method or '').lower() in ['free_trial', 'free', 'trial'] or str(data.get('amount')) == '0':
+            payment_method = 'free_trial'
+            transaction_id = data.get('transaction_id') or data.get('tid') or f"FREE-{buyer.id}-{random.randint(1000, 9999)}"
+        else:
+            # 3. Option B — Paid Unlock (from 3rd unlock onward, Rs. 50 fee)
+            if (payment_method or '').lower() == 'wallet':
+                if buyer.wallet_balance < Decimal('50.00'):
+                    return Response({
+                        'error': f'Insufficient Refundable Wallet balance (Available: Rs. {buyer.wallet_balance:.0f}, Required: Rs. 50). Please select JazzCash / Easypaisa or apply a student coupon code.'
+                    }, status=status.HTTP_400_BAD_REQUEST)
+                transaction_id = data.get('transaction_id') or data.get('tid') or f"WAL-DED-{buyer.id}-{random.randint(1000, 9999)}"
+            else:
+                # Strict verification for JazzCash / Easypaisa / NayaPay / Raast
+                tid = str(data.get('transaction_id') or data.get('tid') or '').strip()
+                digits_in_tid = re.sub(r'\D', '', tid)
+                if len(digits_in_tid) < 8:
+                    return Response({
+                        'error': 'Please enter a valid Transaction ID (TID, minimum 8 digits) from your payment SMS receipt to verify your Rs. 50 Challan payment.'
+                    }, status=status.HTTP_400_BAD_REQUEST)
+                if not account_number or len(re.sub(r'\D', '', str(account_number))) < 10:
+                    return Response({
+                        'error': 'Please enter your sender mobile / account number (e.g. 03001234567).'
+                    }, status=status.HTTP_400_BAD_REQUEST)
+                transaction_id = tid
 
     try:
         unlock, is_new_charge, message = process_contact_unlock(
@@ -1962,6 +2012,95 @@ def request_deal_refund_api(request, unlock_id):
     }, status=status.HTTP_200_OK)
 
 
+@api_view(['GET'])
+@authentication_classes([SafeTokenAuthentication, CsrfExemptSessionAuthentication])
+@permission_classes([AllowAny])
+def get_wallet_history(request):
+    """
+    Returns live balance and full security deposits ledger:
+    - Welcome bonus (+Rs. 100)
+    - Deductions (-Rs. 50 per unlock)
+    - Auto-refunds (+Rs. 50 for cancelled/rejected deals)
+    """
+    buyer = None
+    if request.user and request.user.is_authenticated:
+        buyer = getattr(request.user, 'profile', None) or UserProfile.objects.filter(user=request.user).first()
+    if not buyer and request.GET.get('user_id'):
+        buyer = UserProfile.objects.filter(id=request.GET.get('user_id')).first()
+    if not buyer and request.session.get('_auth_user_id'):
+        buyer = UserProfile.objects.filter(user_id=request.session.get('_auth_user_id')).first()
+
+    if not buyer:
+        return Response({'error': 'User not authenticated'}, status=status.HTTP_401_UNAUTHORIZED)
+
+    unlocks = ContactUnlock.objects.filter(buyer=buyer).select_related('listing__book').order_by('-payment_timestamp')
+
+    ledger = []
+    # 1. Welcome Bonus
+    created_date = getattr(buyer, 'created_at', None)
+    ledger.append({
+        'type': 'credit',
+        'amount': '+100.00',
+        'title': 'Welcome Student Credit',
+        'description': 'Initial Refundable Security Balance for Student Account',
+        'status': '✅ Credited',
+        'ref': f"WEL-{buyer.id}",
+        'date': created_date.strftime("%Y-%m-%d %H:%M") if created_date else "Account Creation"
+    })
+
+    for u in unlocks:
+        book_title = u.listing.book.title if (u.listing and u.listing.book) else 'Book'
+        ts = u.payment_timestamp.strftime("%Y-%m-%d %H:%M") if u.payment_timestamp else ""
+
+        if u.payment_method == 'coupon':
+            ledger.append({
+                'type': 'promo',
+                'amount': '0.00',
+                'title': f"Contact Unlock: {book_title}",
+                'description': f"100% Free Promo Coupon ({u.transaction_id})",
+                'status': '🎟️ Promo Waived',
+                'ref': u.transaction_id,
+                'date': ts
+            })
+        elif u.payment_method == 'free_trial' or u.fee_amount == 0:
+            ledger.append({
+                'type': 'trial',
+                'amount': '0.00',
+                'title': f"Contact Unlock: {book_title}",
+                'description': 'Free Trial Promotion (Rs. 0)',
+                'status': '🎁 Free Trial',
+                'ref': u.transaction_id,
+                'date': ts
+            })
+        else:
+            ledger.append({
+                'type': 'debit',
+                'amount': f"-{u.fee_amount:.2f}",
+                'title': f"Contact Unlock: {book_title}",
+                'description': f"Security Deposit via {u.payment_method.upper()}",
+                'status': '🔻 Deducted',
+                'ref': u.transaction_id,
+                'date': ts
+            })
+
+        if u.deal_status == 'no_deal_refunded' and u.fee_amount > 0:
+            ref_ts = u.refund_timestamp.strftime("%Y-%m-%d %H:%M") if u.refund_timestamp else ts
+            ledger.append({
+                'type': 'refund',
+                'amount': f"+{u.fee_amount:.2f}",
+                'title': f"Auto-Refund: Deal Not Done",
+                'description': f"Refunded to Wallet for '{book_title}'",
+                'status': '🔄 Auto-Refunded',
+                'ref': u.refund_transaction_id or f"REF-{u.id}",
+                'date': ref_ts
+            })
+
+    return Response({
+        'current_balance': str(buyer.wallet_balance),
+        'ledger': ledger
+    })
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def submit_seller_review(request):
@@ -2362,22 +2501,33 @@ def respond_to_seller_deal(request, unlock_id):
         if not reason or len(reason) < 3:
             return Response({'error': 'Mandatory reason required when reporting that deal was not done.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        ref_txn = f"REF-{random.randint(100000, 999999)}"
         unlock.seller_confirmation = 'rejected'
         unlock.cancellation_reason = reason
-        unlock.deal_status = 'disputed'
+        unlock.deal_status = 'no_deal_refunded'
+        unlock.refund_transaction_id = ref_txn
+        unlock.refund_timestamp = timezone.now()
+        unlock.resolved_at = timezone.now()
         unlock.save()
+
+        # Auto-refund fee (Rs. 50) back to buyer wallet if paid
+        if unlock.fee_amount > 0 and unlock.buyer:
+            buyer_profile = unlock.buyer
+            buyer_profile.wallet_balance += unlock.fee_amount
+            buyer_profile.save()
+            logger.info(f"Auto-refunded Rs. {unlock.fee_amount} to buyer {buyer_profile.full_name} ({ref_txn})")
 
         try:
             AdminNotification.objects.create(
                 notification_type='DEAL_DISPUTED',
                 title="Deal Not Done Reported by Seller",
-                message=f"❌ Seller {unlock.seller.full_name} reported Deal Not Done for '{book_title}' with buyer {buyer_name}. Reason: '{reason}'",
+                message=f"❌ Seller {unlock.seller.full_name} reported Deal Not Done for '{book_title}' with buyer {buyer_name}. Reason: '{reason}'. Fee of Rs. {unlock.fee_amount} auto-refunded to buyer wallet.",
                 user=unlock.seller,
                 buyer=unlock.buyer,
                 seller=unlock.seller,
                 listing=unlock.listing,
                 unlock=unlock,
-                is_resolved=False
+                is_resolved=True
             )
         except Exception as e:
             logger.warning(f"Failed to create admin notification for deal rejected: {e}")

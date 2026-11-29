@@ -519,6 +519,35 @@ class FreeTrialPaymentAdapter(BaseGatewayAdapter):
         return True
 
 
+class PromoCouponPaymentAdapter(BaseGatewayAdapter):
+    """Student Promo Coupon (100% Fee Waiver: BOOKZYFREE, IUB100, FREE50) Adapter."""
+    gateway_name = "coupon"
+
+    def initiate_payment(self, payment_txn: PaymentTransaction, buyer_phone: str, return_url: str = None) -> dict:
+        return {
+            'gateway': 'coupon',
+            'mode': 'promo',
+            'transaction_id': str(payment_txn.transaction_id),
+            'gateway_txn_ref': f"CPN-WAIVED-{random.randint(1000, 9999)}",
+            'is_sandbox': False,
+        }
+
+    def verify_payment(self, payment_txn: PaymentTransaction, payload: dict, simulate_outcome: str = 'success') -> dict:
+        return {
+            'success': True,
+            'response_code': 'COUPON_APPLIED',
+            'response_message': "Student Promo Coupon verified. Fee waived to Rs. 0 (100% Free Coupon).",
+            'gateway_ref': payment_txn.gateway_ref or f"CPN-PROMO-{random.randint(10000, 99999)}",
+            'raw_payload': payload or {'coupon_waived': True, 'amount': '0.00'},
+        }
+
+    def generate_signature(self, params: dict) -> str:
+        return "promo_coupon_sig"
+
+    def validate_signature(self, params: dict, received_signature: str) -> bool:
+        return True
+
+
 # ==========================================
 # GATEWAY FACTORY / REGISTRY
 # ==========================================
@@ -526,6 +555,9 @@ ADAPTERS = {
     'free_trial': FreeTrialPaymentAdapter,
     'free': FreeTrialPaymentAdapter,
     'trial': FreeTrialPaymentAdapter,
+    'coupon': PromoCouponPaymentAdapter,
+    'promo': PromoCouponPaymentAdapter,
+    'promo_coupon': PromoCouponPaymentAdapter,
     'jazzcash': JazzCashGatewayAdapter,
     'easypaisa': EasypaisaGatewayAdapter,
     'nayapay_sadapay': SafepayGatewayAdapter,
@@ -625,6 +657,9 @@ def initiate_contact_unlock_payment(
             raise PaymentGatewayError("You have used your 2 free contact unlocks. A Rs. 50 refundable security fee applies from the 3rd unlock onward.")
         fee = Decimal('0.00')
         gateway_name = 'free_trial'
+    elif gateway_name in ['coupon', 'promo', 'promo_coupon']:
+        fee = Decimal('0.00')
+        gateway_name = 'coupon'
     elif custom_amount is not None:
         fee = custom_amount
         if fee == Decimal('0.00') and is_free_trial:
@@ -635,7 +670,7 @@ def initiate_contact_unlock_payment(
 
     if fee < Decimal('0.00'):
         raise InvalidAmountError("Unlock fee cannot be negative.")
-    if fee == Decimal('0.00') and gateway_name != 'free_trial' and custom_amount is None:
+    if fee == Decimal('0.00') and gateway_name not in ['free_trial', 'coupon', 'promo', 'promo_coupon'] and custom_amount is None:
         raise InvalidAmountError("Unlock fee must be greater than zero.")
 
     # 5. Create PaymentTransaction with status='pending'
@@ -854,9 +889,12 @@ def process_contact_unlock(listing: Listing, buyer: UserProfile, payment_method:
     4. In sandbox, wallet, or free trial mode, executes immediate verification.
     5. Returns (unlock, is_new_charge, message).
     """
-    trial_info = get_buyer_trial_status(buyer)
-    if trial_info['is_free_trial'] or (payment_method or '').lower() in ['free_trial', 'free', 'trial']:
-        payment_method = 'free_trial'
+    if (payment_method or '').lower() in ['coupon', 'promo', 'promo_coupon']:
+        payment_method = 'coupon'
+    else:
+        trial_info = get_buyer_trial_status(buyer)
+        if trial_info['is_free_trial'] or (payment_method or '').lower() in ['free_trial', 'free', 'trial']:
+            payment_method = 'free_trial'
 
     payment_txn, init_data = initiate_contact_unlock_payment(
         listing=listing,
@@ -872,9 +910,9 @@ def process_contact_unlock(listing: Listing, buyer: UserProfile, payment_method:
         payment_txn.gateway_ref = str(transaction_id)[:120]
         payment_txn.save(update_fields=['gateway_ref'])
 
-    # For Sandbox, Wallet, or Free Trial: execute server-side verification and unlock
+    # For Sandbox, Wallet, Free Trial, or Promo Coupon: execute server-side verification and unlock
     mode = getattr(settings, 'PAYMENT_GATEWAY_MODE', 'sandbox').lower()
-    if mode == 'sandbox' or payment_method in ['wallet', 'free_trial', 'free', 'trial']:
+    if mode == 'sandbox' or payment_method in ['wallet', 'free_trial', 'free', 'trial', 'coupon', 'promo', 'promo_coupon']:
         unlock, is_new, msg = verify_and_complete_contact_unlock(
             transaction_id=payment_txn.transaction_id,
             simulate_outcome='success'

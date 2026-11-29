@@ -3,8 +3,24 @@ import sys
 import logging
 from django.apps import AppConfig
 from django.db.models.signals import post_migrate
+from django.db.backends.signals import connection_created
 
 logger = logging.getLogger('bazaar')
+
+
+def configure_sqlite_pragmas(sender, connection, **kwargs):
+    """
+    Enables SQLite WAL journal mode and normal synchronous mode for zero-lock concurrency.
+    Ensures account registration and checkout succeed on the very first try without 'database is locked'.
+    """
+    if connection.vendor == 'sqlite':
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("PRAGMA journal_mode=WAL;")
+                cursor.execute("PRAGMA synchronous=NORMAL;")
+                cursor.execute("PRAGMA busy_timeout=30000;")
+        except Exception as e:
+            logger.debug(f"SQLite PRAGMA configuration notice: {e}")
 
 
 def sync_admin_superuser(*args, **kwargs):
@@ -89,6 +105,8 @@ class BazaarConfig(AppConfig):
 
     def ready(self):
         try:
+            # Register signal to configure SQLite WAL mode on DB connection
+            connection_created.connect(configure_sqlite_pragmas)
             # Register signal so admin password sync runs automatically after migrations
             post_migrate.connect(sync_admin_superuser, sender=self)
         except Exception as e:

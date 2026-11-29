@@ -313,7 +313,11 @@ function updateUserUI() {
     const topBal = document.getElementById('top-user-balance');
     const topWalletPill = document.getElementById('top-wallet-pill');
     const headerMyAccountBtn = document.getElementById('header-my-account-btn');
+    const headerMyAccountLabel = document.getElementById('header-my-account-label');
     const mobileMyAccountBtn = document.getElementById('mobile-my-account-btn');
+    const mobileMyAccountLabel = document.getElementById('mobile-my-account-label');
+    const dropdownMyAccountLabel = document.getElementById('dropdown-my-account-label');
+    const topSignOutBtn = document.getElementById('top-signout-btn');
 
     if (!STATE.currentUser) {
         if (authBtnLabel) authBtnLabel.textContent = 'Sign In / Register';
@@ -322,12 +326,25 @@ function updateUserUI() {
         if (topWalletPill) topWalletPill.classList.add('hidden');
         if (headerMyAccountBtn) headerMyAccountBtn.classList.add('hidden');
         if (mobileMyAccountBtn) mobileMyAccountBtn.classList.add('hidden');
+        if (topSignOutBtn) {
+            topSignOutBtn.classList.add('hidden');
+            topSignOutBtn.classList.remove('flex');
+        }
         return;
     }
 
+    const userDisplayName = STATE.currentUser.full_name || 'My Account';
+
     if (topWalletPill) topWalletPill.classList.remove('hidden');
     if (headerMyAccountBtn) headerMyAccountBtn.classList.remove('hidden');
+    if (headerMyAccountLabel) headerMyAccountLabel.textContent = `👤 ${userDisplayName}`;
     if (mobileMyAccountBtn) mobileMyAccountBtn.classList.remove('hidden');
+    if (mobileMyAccountLabel) mobileMyAccountLabel.textContent = `👤 ${userDisplayName}`;
+    if (dropdownMyAccountLabel) dropdownMyAccountLabel.textContent = `👤 ${userDisplayName}`;
+    if (topSignOutBtn) {
+        topSignOutBtn.classList.remove('hidden');
+        topSignOutBtn.classList.add('flex');
+    }
 
     const nameEl = document.getElementById('current-user-name');
     const balEl = document.getElementById('current-user-balance');
@@ -335,7 +352,7 @@ function updateUserUI() {
     if (nameEl) nameEl.textContent = STATE.currentUser.full_name;
     if (balEl) balEl.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance).toFixed(0)}`;
     if (topBal) topBal.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance).toFixed(0)}`;
-    if (topWallet) topWallet.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance || 150).toFixed(0)}`;
+    if (topWallet) topWallet.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance || 100).toFixed(0)}`;
 
     const profileName = document.getElementById('profile-tab-name');
     const profilePhone = document.getElementById('profile-tab-phone');
@@ -352,9 +369,9 @@ function updateUserUI() {
     if (profileRating) profileRating.textContent = `★ ${STATE.currentUser.rating} (${STATE.currentUser.total_reviews} reviews)`;
     if (profileWallet) profileWallet.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance).toFixed(2)}`;
     
-    // Always display "My Account" when logged in
+    // Display user's actual name in header dropdown button
     if (authBtnLabel) {
-        authBtnLabel.textContent = 'My Account';
+        authBtnLabel.textContent = `👤 ${userDisplayName}`;
     }
 
     if (dropName) dropName.textContent = STATE.currentUser.full_name;
@@ -362,7 +379,7 @@ function updateUserUI() {
         const subTitle = STATE.currentUser.role ? (STATE.currentUser.role.charAt(0).toUpperCase() + STATE.currentUser.role.slice(1) + ' • Verified') : 'Verified Account';
         dropPhone.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 text-[9px] mr-1"></i><span>${subTitle}</span>`;
     }
-    if (dropBal) dropBal.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance || 150).toFixed(0)}`;
+    if (dropBal) dropBal.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance || 100).toFixed(0)}`;
 
     updateReaderHeaderUI();
     loadMySellerListings();
@@ -2210,7 +2227,21 @@ function openUnlockModal(listingId) {
             if (payIcon) payIcon.className = "fa-solid fa-lock-open";
             if (payText) payText.textContent = `Pay Rs. ${(STATE.platformFee || 50).toFixed(0)} & Unlock Contact`;
         }
-        selectPaymentMethod(STATE.selectedPaymentMethod || 'jazzcash');
+
+        // Generate and set unique Challan #
+        const challanId = 'BZ-' + Math.floor(1000 + Math.random() * 9000);
+        STATE.currentChallanId = challanId;
+        const challanEl = document.getElementById('unlock-challan-id');
+        if (challanEl) challanEl.textContent = challanId;
+
+        // Reset promo coupon input and state
+        STATE.appliedCouponCode = null;
+        const couponInput = document.getElementById('unlock-coupon-input');
+        if (couponInput) couponInput.value = '';
+        const couponStatus = document.getElementById('unlock-coupon-status');
+        if (couponStatus) couponStatus.classList.add('hidden');
+
+        selectPaymentMethod(STATE.selectedPaymentMethod || 'wallet');
     }
 
     modal.classList.remove('hidden');
@@ -2227,8 +2258,64 @@ function closeUnlockModal() {
     }
     const errMsg = document.getElementById('unlock-error-message');
     if (errMsg) errMsg.textContent = '';
+    STATE.appliedCouponCode = null;
 }
 window.closeUnlockModal = closeUnlockModal;
+
+// Student Promo Coupon Verification (Option A: 100% Fee Waiver)
+function applyPromoCoupon() {
+    const input = document.getElementById('unlock-coupon-input');
+    const code = (input ? input.value : '').trim().toUpperCase();
+    const validCodes = ['BOOKZYFREE', 'IUB100', 'FREE50', 'STUDENTFREE', 'WELCOME50'];
+    const statusBox = document.getElementById('unlock-coupon-status');
+    const statusText = document.getElementById('unlock-coupon-status-text');
+    const feeDisplay = document.getElementById('modal-fee-display');
+    const challanAmount = document.getElementById('unlock-challan-amount');
+    const payBtn = document.getElementById('pay-submit-btn');
+    const payText = document.getElementById('pay-submit-btn-text');
+    const errBanner = document.getElementById('unlock-error-banner');
+    const errMsg = document.getElementById('unlock-error-message');
+
+    if (errBanner) {
+        errBanner.classList.add('hidden');
+        errBanner.classList.remove('flex');
+        errBanner.style.setProperty('display', 'none', 'important');
+    }
+
+    if (!code) {
+        if (errBanner && errMsg) {
+            errMsg.textContent = "Please enter a valid coupon code (e.g. BOOKZYFREE, IUB100, FREE50).";
+            errBanner.classList.remove('hidden');
+            errBanner.classList.add('flex');
+            errBanner.style.setProperty('display', 'flex', 'important');
+        }
+        return;
+    }
+
+    if (validCodes.includes(code)) {
+        STATE.appliedCouponCode = code;
+        if (statusBox && statusText) {
+            statusText.textContent = `Coupon '${code}' Applied: 100% Fee Waived (Rs. 0 Due)!`;
+            statusBox.classList.remove('hidden');
+        }
+        if (feeDisplay) feeDisplay.textContent = "Rs. 0 (Free Coupon)";
+        if (challanAmount) challanAmount.textContent = "Rs. 0 (Waived)";
+        if (payBtn) {
+            payBtn.className = "w-full py-3 bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white rounded-xl text-xs font-extrabold shadow-md flex items-center justify-center gap-2 transition-all";
+            if (payText) payText.textContent = `Unlock Contact Free (${code} Applied)`;
+        }
+    } else {
+        STATE.appliedCouponCode = null;
+        if (statusBox) statusBox.classList.add('hidden');
+        if (errBanner && errMsg) {
+            errMsg.textContent = `Invalid coupon code '${code}'. Active student codes: BOOKZYFREE, IUB100, FREE50.`;
+            errBanner.classList.remove('hidden');
+            errBanner.classList.add('flex');
+            errBanner.style.setProperty('display', 'flex', 'important');
+        }
+    }
+}
+window.applyPromoCoupon = applyPromoCoupon;
 
 function selectPaymentMethod(method) {
     STATE.selectedPaymentMethod = method;
@@ -2245,44 +2332,59 @@ function selectPaymentMethod(method) {
     const infoBox = document.getElementById('payment-method-details');
     if (!infoBox) return;
 
-    const defaultPhone = (STATE.currentUser && STATE.currentUser.phone_number) ? STATE.currentUser.phone_number : '03001234567';
-
-    let methodLabel = "JazzCash Mobile Account Number";
-    let methodPlaceholder = "03001234567";
-    let tidHint = "Enter 11-digit TID from your SMS receipt or click Confirm Demo Deposit for instant sandbox unlock";
-
-    if (method === 'easypaisa') {
-        methodLabel = "Easypaisa Mobile Number";
-        methodPlaceholder = "03451234567";
-    } else if (method === 'nayapay_sadapay') {
-        methodLabel = "NayaPay / SadaPay Mobile or Account Number";
-        methodPlaceholder = "03121234567";
-    } else if (method === 'raast_bank') {
-        methodLabel = "Sender Raast ID / Mobile / IBAN";
-        methodPlaceholder = "03001234567 or PK00...";
+    if (method === 'wallet') {
+        const bal = parseFloat(STATE.currentUser?.wallet_balance || 0);
+        const hasEnough = bal >= 50;
+        infoBox.innerHTML = `
+            <div class="space-y-2 p-3 bg-amber-50/80 border border-amber-200 rounded-xl text-xs text-amber-950">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold flex items-center gap-1.5">
+                        <i class="fa-solid fa-wallet text-amber-600"></i> Available Refundable Wallet:
+                    </span>
+                    <span class="font-black font-mono text-sm ${hasEnough ? 'text-emerald-700' : 'text-rose-700'}">Rs. ${bal.toFixed(0)}</span>
+                </div>
+                ${hasEnough ? `
+                    <p class="text-[11px] text-amber-900 leading-tight">
+                        ✅ Sufficient balance. Exactly <strong>Rs. 50</strong> will be deducted as a refundable security deposit. If the deal is not done, Rs. 50 is automatically refunded back to your wallet.
+                    </p>
+                ` : `
+                    <p class="text-[11px] text-rose-700 font-bold leading-tight">
+                        ⚠️ Insufficient balance (Available: Rs. ${bal.toFixed(0)}, Required: Rs. 50). Please select JazzCash / Easypaisa below, or apply student promo coupon BOOKZYFREE above.
+                    </p>
+                `}
+            </div>
+        `;
+        return;
     }
+
+    const defaultPhone = (STATE.currentUser && STATE.currentUser.phone_number) ? STATE.currentUser.phone_number : '';
+    let providerName = method === 'easypaisa' ? 'Easypaisa' : (method === 'nayapay_sadapay' ? 'NayaPay / SadaPay' : 'JazzCash');
 
     infoBox.innerHTML = `
         <div class="space-y-2.5">
+            <div class="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-[11px] text-blue-900">
+                <span class="font-bold block text-blue-950">📌 Payment Instructions (Rs. 50):</span>
+                <span>Send Rs. 50 via ${providerName} to Bookzy Escrow (<strong>03017654321</strong>) using Challan Ref <strong>${STATE.currentChallanId || 'BZ-0000'}</strong>.</span>
+            </div>
             <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">${methodLabel}</label>
-                <input type="text" id="pay-account-input" placeholder="${methodPlaceholder}" value="${defaultPhone}" 
-                       class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Sender Mobile Number *</label>
+                <input type="text" id="pay-account-input" placeholder="03XXXXXXXXX" value="${defaultPhone}" 
+                       class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono">
             </div>
             <div>
                 <div class="flex items-center justify-between mb-1">
-                    <label class="text-xs font-semibold text-slate-700">Transaction ID (TID) <span class="text-slate-400 font-normal">(Optional)</span></label>
-                    <span class="text-[10px] text-blue-600 font-medium">Sandbox Verified</span>
+                    <label class="text-xs font-semibold text-slate-700">Transaction ID (TID) *</label>
+                    <span class="text-[10px] text-rose-600 font-bold">Mandatory (11 Digits)</span>
                 </div>
-                <input type="text" id="pay-tid-input" placeholder="e.g. 10492837492"
-                       class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                <p class="text-[10px] text-slate-400 mt-1">${tidHint}</p>
+                <input type="text" id="pay-tid-input" placeholder="e.g. 10492837492" maxlength="16"
+                       class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono">
+                <p class="text-[10px] text-slate-500 mt-1">Enter the 11-digit TID from your payment confirmation SMS. Zero bypass without verified payment.</p>
             </div>
-            <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-start gap-2 text-[10px] text-emerald-800">
+            <div class="p-2 bg-emerald-50 border border-emerald-200 rounded-xl flex items-start gap-2 text-[10px] text-emerald-800">
                 <i class="fa-solid fa-shield-halved text-emerald-600 text-xs mt-0.5 shrink-0"></i>
                 <div class="leading-tight">
                     <strong class="font-bold block text-emerald-900">🔒 Trust & Security Guarantee</strong>
-                    <span>Never share your JazzCash/Easypaisa PIN with anyone. Bookzy AI never asks for your PIN.</span>
+                    <span>Never share your PIN. If no deal is finalized with seller, Rs. 50 is auto-refunded to your wallet.</span>
                 </div>
             </div>
         </div>
@@ -2299,6 +2401,9 @@ async function submitPaymentUnlock() {
     }
 
     const isFree = Boolean(STATE.isFreeTrialActive);
+    const hasCoupon = Boolean(STATE.appliedCouponCode);
+    const method = hasCoupon ? 'coupon' : (isFree ? 'free_trial' : (STATE.selectedPaymentMethod || 'wallet'));
+
     const errBanner = document.getElementById('unlock-error-banner');
     const errMsg = document.getElementById('unlock-error-message');
     if (errBanner) {
@@ -2308,28 +2413,73 @@ async function submitPaymentUnlock() {
     }
     if (errMsg) errMsg.textContent = '';
 
+    // Frontend strict validation before submission
+    if (!isFree && !hasCoupon) {
+        if (method === 'wallet') {
+            const bal = parseFloat(STATE.currentUser?.wallet_balance || 0);
+            if (bal < 50) {
+                if (errBanner && errMsg) {
+                    errMsg.textContent = `Insufficient Refundable Wallet balance (Available: Rs. ${bal.toFixed(0)}, Required: Rs. 50). Please select JazzCash / Easypaisa or apply promo coupon BOOKZYFREE.`;
+                    errBanner.classList.remove('hidden');
+                    errBanner.classList.add('flex');
+                    errBanner.style.setProperty('display', 'flex', 'important');
+                }
+                return;
+            }
+        } else {
+            const tidInput = document.getElementById('pay-tid-input');
+            const tidVal = tidInput ? tidInput.value.trim() : '';
+            const digitsOnly = tidVal.replace(/\D/g, '');
+            if (digitsOnly.length < 8) {
+                if (errBanner && errMsg) {
+                    errMsg.textContent = "Please enter a valid Transaction ID (TID, minimum 8 digits) from your payment receipt to verify your Rs. 50 Challan payment.";
+                    errBanner.classList.remove('hidden');
+                    errBanner.classList.add('flex');
+                    errBanner.style.setProperty('display', 'flex', 'important');
+                }
+                return;
+            }
+            const accInput = document.getElementById('pay-account-input');
+            const accVal = accInput ? accInput.value.trim() : '';
+            if (accVal.replace(/\D/g, '').length < 10) {
+                if (errBanner && errMsg) {
+                    errMsg.textContent = "Please enter your sender mobile / account number (e.g. 03001234567).";
+                    errBanner.classList.remove('hidden');
+                    errBanner.classList.add('flex');
+                    errBanner.style.setProperty('display', 'flex', 'important');
+                }
+                return;
+            }
+        }
+    }
+
     const btn = document.getElementById('pay-submit-btn');
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> ${isFree ? 'Unlocking Contact Free...' : 'Authorizing Gateway...'}`;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Verifying & Unlocking...`;
     }
 
     try {
-        // Ensure auth token is synced if possible
         if (!STATE.authToken && STATE.currentUser.id) {
             await syncUserAuthToken(STATE.currentUser.id);
         }
+
+        const tidInput = document.getElementById('pay-tid-input');
+        const tidVal = tidInput ? tidInput.value.trim() : '';
+        const accInput = document.getElementById('pay-account-input');
+        const accVal = accInput ? accInput.value.trim() : (STATE.currentUser.phone_number || '');
 
         const payload = {
             listing_id: STATE.activeListingForUnlock.id,
             buyer_id: STATE.currentUser.id,
             user_id: STATE.currentUser.id,
-            payment_method: isFree ? 'free_trial' : (STATE.selectedPaymentMethod || 'jazzcash'),
-            gateway: isFree ? 'free_trial' : (STATE.selectedPaymentMethod || 'jazzcash'),
-            amount: isFree ? 0 : (STATE.platformFee || 50),
-            account_number: isFree ? '' : (document.getElementById('pay-account-input')?.value || STATE.currentUser.phone_number),
-            transaction_id: document.getElementById('pay-tid-input')?.value?.trim() || '',
-            tid: document.getElementById('pay-tid-input')?.value?.trim() || ''
+            coupon_code: STATE.appliedCouponCode || '',
+            payment_method: method,
+            gateway: method,
+            amount: (isFree || hasCoupon) ? 0 : (STATE.platformFee || 50),
+            account_number: (isFree || hasCoupon) ? '' : accVal,
+            transaction_id: hasCoupon ? (`CPN-${STATE.appliedCouponCode}`) : (method === 'wallet' ? `WAL-${Date.now()}` : tidVal),
+            tid: tidVal
         };
 
         let res = await fetch('/api/unlocks/request/', {
@@ -2340,9 +2490,9 @@ async function submitPaymentUnlock() {
 
         let data = await res.json();
 
-        // Self-Healing: If server rejected with "Invalid token.", clear token, resync fresh token, and retry immediately
+        // Self-Healing auth token retry
         if (!res.ok && (res.status === 401 || res.status === 403) && (data?.detail === "Invalid token." || data?.error === "Invalid token.")) {
-            console.warn("Invalid token detected. Purging stale token and re-syncing fresh auth token...");
+            console.warn("Invalid token detected. Purging stale token and re-syncing...");
             localStorage.removeItem('bookloop_token');
             STATE.authToken = null;
             await syncUserAuthToken(STATE.currentUser.id);
@@ -2356,7 +2506,7 @@ async function submitPaymentUnlock() {
 
         if (btn) {
             btn.disabled = false;
-            if (isFree) {
+            if (isFree || hasCoupon) {
                 btn.innerHTML = `<i class="fa-solid fa-gift mr-1.5"></i> Unlock Contact Free (Rs. 0)`;
             } else {
                 btn.innerHTML = `<i class="fa-solid fa-lock-open mr-1.5"></i> Pay Rs. ${(STATE.platformFee || 50).toFixed(0)} & Unlock Contact`;
@@ -2364,7 +2514,7 @@ async function submitPaymentUnlock() {
         }
 
         if (res.ok) {
-            // Update local user state immediately with returned trial_info
+            // Update local user state immediately
             if (data.trial_info) {
                 if (typeof data.trial_info.unlocks_used === 'number') {
                     STATE.currentUser.trial_unlocks_used = data.trial_info.unlocks_used;
@@ -2383,8 +2533,15 @@ async function submitPaymentUnlock() {
                 STATE.currentUser.is_free_trial_eligible = STATE.currentUser.free_trial_remaining > 0;
             }
 
+            // If wallet was deducted, update wallet balance locally
+            if (method === 'wallet') {
+                const curBal = parseFloat(STATE.currentUser.wallet_balance || 100);
+                STATE.currentUser.wallet_balance = Math.max(0, curBal - 50);
+            }
+
             showUnlockedContactResult(data);
 
+            // Background refresh profiles & UI
             try {
                 const userRes = await fetch('/api/auth/profiles/');
                 if (userRes.ok) {
@@ -2395,11 +2552,11 @@ async function submitPaymentUnlock() {
                     }
                 }
             } catch (e) {
-                console.warn("Background user refresh error:", e);
+                console.warn("Background user refresh notice:", e);
             }
             updateUserUI();
         } else {
-            const errText = data.error || data.detail || data.message || "Payment failed. Please retry.";
+            const errText = data.error || data.detail || data.message || "Payment verification failed. Please check your TID or details.";
             console.error("Unlock error from server:", data);
             if (errBanner && errMsg) {
                 errMsg.textContent = errText;
@@ -2414,14 +2571,10 @@ async function submitPaymentUnlock() {
         console.error("Payment unlock network error:", err);
         if (btn) {
             btn.disabled = false;
-            if (isFree) {
-                btn.innerHTML = `<i class="fa-solid fa-gift mr-1.5"></i> Unlock Contact Free (Rs. 0)`;
-            } else {
-                btn.innerHTML = `<i class="fa-solid fa-lock-open mr-1.5"></i> Pay Rs. ${(STATE.platformFee || 50).toFixed(0)} & Unlock Contact`;
-            }
+            btn.innerHTML = `<i class="fa-solid fa-lock-open mr-1.5"></i> Pay Rs. ${(STATE.platformFee || 50).toFixed(0)} & Unlock Contact`;
         }
         if (errBanner && errMsg) {
-            errMsg.textContent = err?.message ? `Network error: ${err.message}` : "Payment network error. Please try again.";
+            errMsg.textContent = err?.message ? `Network error: ${err.message}` : "Payment verification error. Please try again.";
             errBanner.classList.remove('hidden');
             errBanner.classList.add('flex');
             errBanner.style.setProperty('display', 'flex', 'important');
@@ -2438,30 +2591,39 @@ function showUnlockedContactResult(data) {
 
     const sc = data.seller_contact || {};
     const unlock = data.unlock || {};
-    const isFreeUnlock = parseFloat(unlock.fee_amount || 0) === 0 || unlock.payment_method === 'free_trial';
+    const isCoupon = unlock.payment_method === 'coupon' || Boolean(STATE.appliedCouponCode);
+    const isFreeTrial = parseFloat(unlock.fee_amount || 0) === 0 || unlock.payment_method === 'free_trial';
+
+    let statusPill = `✅ PAID (Fee: Rs. ${unlock.fee_amount || 50} via ${(unlock.payment_method || 'JazzCash').toUpperCase()})`;
+    if (isCoupon) {
+        statusPill = `✅ PAID (Free Promo Coupon)`;
+    } else if (isFreeTrial) {
+        statusPill = `✅ PAID (Free Trial Promotion)`;
+    }
 
     const cleanPhone = (sc.phone_number || '').replace(/\D/g, '').replace(/^0+/, '');
     const waLink = sc.whatsapp_link || (cleanPhone ? `https://wa.me/92${cleanPhone}?text=Assalam-o-Alaikum%20${encodeURIComponent(sc.full_name || 'Seller')},%20I%20am%20interested%20in%20your%20book%20on%20Bookzy%20AI.` : '#');
 
     resultSec.innerHTML = `
         <div class="text-center py-2">
-            <div class="w-12 h-12 ${isFreeUnlock ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'} rounded-full flex items-center justify-center mx-auto mb-2 text-xl shadow-xs">
-                <i class="fa-solid ${isFreeUnlock ? 'fa-gift' : 'fa-check'}"></i>
+            <div class="w-12 h-12 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto mb-2 text-xl shadow-xs ring-4 ring-emerald-50">
+                <i class="fa-solid fa-check"></i>
             </div>
-            <h4 class="font-extrabold text-slate-900 text-base">Contact Unlocked!</h4>
-            <p class="text-xs ${isFreeUnlock ? 'text-emerald-700 font-bold' : 'text-slate-500'} mt-0.5">
-                ${isFreeUnlock ? 'Free Trial Unlock (Rs. 0 Fee)' : `Fee: Rs. ${unlock.fee_amount} (${(unlock.payment_method || '').toUpperCase()})`} • Ref: ${unlock.transaction_id}
-            </p>
+            <h4 class="font-extrabold text-slate-900 text-base">Contact Unlocked & Added to Cart!</h4>
+            <div class="inline-block px-3 py-1 bg-emerald-50 border border-emerald-200 rounded-full text-[11px] font-black text-emerald-800 mt-1 shadow-2xs">
+                ${statusPill}
+            </div>
+            <p class="text-[10px] text-slate-500 mt-1">Ref: ${unlock.transaction_id || 'BZ-TXN'}</p>
         </div>
 
-        <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 my-3 text-left">
+        <div class="bg-blue-50/80 border border-blue-200 rounded-2xl p-4 my-3 text-left">
             <div class="flex items-center justify-between pb-2 border-b border-blue-100">
                 <span class="text-xs text-blue-900 font-bold">Seller Name</span>
                 <span class="text-sm font-extrabold text-slate-900">${sc.full_name || 'Seller'}</span>
             </div>
             <div class="flex items-center justify-between py-2 border-b border-blue-100">
                 <span class="text-xs text-blue-900 font-bold">Direct Phone</span>
-                <span class="text-base font-black text-blue-900 tracking-wider">${sc.phone_number || 'N/A'}</span>
+                <span class="text-base font-black text-blue-900 tracking-wider font-mono">${sc.phone_number || 'N/A'}</span>
             </div>
             <div class="flex items-center justify-between pt-2">
                 <span class="text-xs text-blue-900 font-bold">Location</span>
@@ -2471,18 +2633,270 @@ function showUnlockedContactResult(data) {
 
         <!-- Direct Contact Action Buttons -->
         <div class="grid grid-cols-2 gap-2.5 my-3">
-            <a href="tel:${sc.phone_number || ''}" class="py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow-sm">
+            <a href="tel:${sc.phone_number || ''}" class="py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow-sm transition-all">
                 <i class="fa-solid fa-phone"></i> Call Seller
             </a>
-            <a href="${waLink}" target="_blank" rel="noopener noreferrer" class="py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow-sm">
+            <a href="${waLink}" target="_blank" rel="noopener noreferrer" class="py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow-sm transition-all">
                 <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp
             </a>
         </div>
 
-        <button onclick="closeUnlockModal(); switchTab('deals');" class="w-full mt-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold">
-            Done • View in My Unlocks
+        <button onclick="closeUnlockModal(); openYourCartModal(event);" class="w-full mt-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+            <i class="fa-solid fa-cart-shopping text-amber-500"></i> Done • View in 🛒 Your Cart
         </button>
     `;
+}
+
+// ==============================================
+// 🛒 YOUR CART & UNLOCKED BOOKS MODAL WORKFLOW
+// ==============================================
+async function openYourCartModal(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!STATE.currentUser) {
+        openAuthModal('login');
+        return;
+    }
+    const modal = document.getElementById('your-cart-modal');
+    if (modal) modal.classList.remove('hidden');
+    await loadYourCartData();
+}
+window.openYourCartModal = openYourCartModal;
+
+function closeYourCartModal() {
+    const modal = document.getElementById('your-cart-modal');
+    if (modal) modal.classList.add('hidden');
+}
+window.closeYourCartModal = closeYourCartModal;
+
+async function loadYourCartData() {
+    const container = document.getElementById('your-cart-items-container');
+    if (!container || !STATE.currentUser) return;
+
+    container.innerHTML = `
+        <div class="p-8 text-center text-slate-400">
+            <i class="fa-solid fa-spinner fa-spin text-2xl text-blue-600"></i>
+            <p class="text-xs mt-2">Loading your cart items...</p>
+        </div>
+    `;
+
+    try {
+        const res = await fetch(`/api/unlocks/user/${STATE.currentUser.id}/`, {
+            headers: getAuthHeaders()
+        });
+        const data = await res.json();
+        renderYourCartData(data);
+    } catch (err) {
+        console.error("Cart loading error:", err);
+        container.innerHTML = `<p class="text-xs text-rose-500 text-center p-4">Error loading cart items.</p>`;
+    }
+}
+
+function renderYourCartData(data) {
+    const container = document.getElementById('your-cart-items-container');
+    if (!container) return;
+
+    const buyerUnlocks = data.as_buyer || [];
+
+    if (buyerUnlocks.length === 0) {
+        container.innerHTML = `
+            <div class="p-8 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200">
+                <div class="w-14 h-14 mx-auto mb-3 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-cart-shopping"></i>
+                </div>
+                <h4 class="font-extrabold text-slate-800 text-sm">Your Cart is Empty</h4>
+                <p class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
+                    Browse books and unlock seller contacts to connect directly and finalize your book deals.
+                </p>
+                <button onclick="closeYourCartModal(); switchTab('home');" class="mt-4 px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs">
+                    Browse Books
+                </button>
+            </div>
+        `;
+        return;
+    }
+
+    let html = '';
+    buyerUnlocks.forEach(u => {
+        const isCoupon = u.payment_method === 'coupon' || (u.transaction_id && u.transaction_id.startsWith('CPN'));
+        const isFreeTrial = u.payment_method === 'free_trial' || parseFloat(u.fee_amount || 0) === 0;
+
+        let paymentPill = `<span class="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full">✅ PAID (Rs. ${parseFloat(u.fee_amount || 50).toFixed(0)})</span>`;
+        if (isCoupon) {
+            paymentPill = `<span class="bg-purple-100 text-purple-800 border border-purple-300 text-[10px] font-black px-2 py-0.5 rounded-full">✅ PAID (Free Coupon)</span>`;
+        } else if (isFreeTrial) {
+            paymentPill = `<span class="bg-teal-100 text-teal-800 border border-teal-300 text-[10px] font-black px-2 py-0.5 rounded-full">✅ PAID (Free Trial)</span>`;
+        }
+
+        const isDealMade = u.deal_status === 'deal_made';
+        const isRefunded = u.deal_status === 'no_deal_refunded';
+        const isPending = !isDealMade && !isRefunded;
+
+        const cleanPhone = (u.seller_phone || '').replace(/\D/g, '').replace(/^0+/, '');
+        const waLink = `https://wa.me/92${cleanPhone}?text=Assalam-o-Alaikum%20${encodeURIComponent(u.seller_name || 'Seller')},%20I%20am%20contacting%20you%20regarding%20'${encodeURIComponent(u.listing_title || 'Book')}'%20on%20Bookzy%20AI.`;
+
+        html += `
+            <div class="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs hover:border-blue-200 transition-all">
+                <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100">
+                    <div class="flex-1 min-w-0">
+                        <h4 class="font-bold text-xs sm:text-sm text-slate-900 truncate">${u.listing_title}</h4>
+                        <p class="text-[10px] text-slate-500 mt-0.5">Seller: <strong class="text-slate-800">${u.seller_name}</strong> • ${u.seller_city || 'Pakistan'}</p>
+                    </div>
+                    <div class="shrink-0 text-right">
+                        ${paymentPill}
+                    </div>
+                </div>
+
+                <!-- Seller Contact Numbers & Buttons -->
+                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 my-2.5 flex items-center justify-between gap-2">
+                    <div>
+                        <span class="text-[10px] text-slate-500 font-semibold block">Seller Phone:</span>
+                        <span class="font-mono font-bold text-xs text-blue-900">${u.seller_phone || 'Contact Unlocked'}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        ${u.seller_phone ? `
+                            <a href="tel:${u.seller_phone}" class="px-2.5 py-1 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-xs font-bold flex items-center gap-1 transition-colors">
+                                <i class="fa-solid fa-phone text-[10px]"></i> Call
+                            </a>
+                            <a href="${waLink}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center gap-1 transition-colors">
+                                <i class="fa-brands fa-whatsapp text-xs"></i> WhatsApp
+                            </a>
+                        ` : ''}
+                    </div>
+                </div>
+
+                <!-- Deal Status & Actions -->
+                <div class="flex items-center justify-between pt-1 text-xs">
+                    <div>
+                        ${isDealMade ? `
+                            <span class="text-emerald-700 font-extrabold text-[11px] flex items-center gap-1">
+                                <i class="fa-solid fa-circle-check"></i> Deal Confirmed & Closed
+                            </span>
+                        ` : isRefunded ? `
+                            <span class="text-blue-700 font-extrabold text-[11px] flex items-center gap-1">
+                                <i class="fa-solid fa-rotate-left"></i> Deal Not Done (Rs. ${parseFloat(u.fee_amount || 50).toFixed(0)} Refunded)
+                            </span>
+                        ` : `
+                            <span class="text-amber-700 font-bold text-[11px] flex items-center gap-1">
+                                <i class="fa-solid fa-clock"></i> Deal in Progress
+                            </span>
+                        `}
+                    </div>
+                    ${isPending ? `
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="confirmDealMade('${u.unlock_id}')" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition-colors">
+                                Mark Deal Closed
+                            </button>
+                            <button onclick="openRefundModal('${u.unlock_id}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold transition-colors">
+                                Request Refund
+                            </button>
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+        `;
+    });
+
+    container.innerHTML = html;
+}
+
+// ==============================================
+// REFUNDABLE WALLET TRANSACTION HISTORY MODAL
+// ==============================================
+async function openWalletHistoryModal(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!STATE.currentUser) {
+        openAuthModal('login');
+        return;
+    }
+    const modal = document.getElementById('wallet-history-modal');
+    if (modal) modal.classList.remove('hidden');
+    await loadWalletHistoryData();
+}
+window.openWalletHistoryModal = openWalletHistoryModal;
+
+function closeWalletHistoryModal() {
+    const modal = document.getElementById('wallet-history-modal');
+    if (modal) modal.classList.add('hidden');
+}
+window.closeWalletHistoryModal = closeWalletHistoryModal;
+
+async function loadWalletHistoryData() {
+    const container = document.getElementById('wallet-ledger-items-container');
+    const balDisplay = document.getElementById('wallet-modal-current-balance');
+    if (!container || !STATE.currentUser) return;
+
+    if (balDisplay) {
+        balDisplay.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance || 100).toFixed(0)}`;
+    }
+
+    container.innerHTML = `
+        <div class="p-6 text-center text-slate-400">
+            <i class="fa-solid fa-spinner fa-spin text-xl text-amber-600"></i>
+            <p class="text-xs mt-2">Loading wallet ledger...</p>
+        </div>
+    `;
+
+    try {
+        const res = await fetch(`/api/wallet/history/?user_id=${STATE.currentUser.id}`, {
+            headers: getAuthHeaders()
+        });
+        const data = await res.json();
+        if (balDisplay && data.current_balance) {
+            balDisplay.textContent = `Rs. ${parseFloat(data.current_balance).toFixed(0)}`;
+        }
+        renderWalletHistoryData(data.ledger || []);
+    } catch (err) {
+        console.error("Wallet ledger loading error:", err);
+        container.innerHTML = `<p class="text-xs text-rose-500 text-center p-4">Error loading ledger records.</p>`;
+    }
+}
+
+function renderWalletHistoryData(ledger) {
+    const container = document.getElementById('wallet-ledger-items-container');
+    if (!container) return;
+
+    if (!ledger || ledger.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center p-4">No transactions recorded yet.</p>`;
+        return;
+    }
+
+    let html = '';
+    ledger.forEach(entry => {
+        let amountColor = "text-emerald-700";
+        let icon = "fa-arrow-down text-emerald-600";
+        let badgeBg = "bg-emerald-50 text-emerald-800 border-emerald-200";
+
+        if (entry.type === 'debit') {
+            amountColor = "text-rose-700";
+            icon = "fa-arrow-up text-rose-600";
+            badgeBg = "bg-rose-50 text-rose-800 border-rose-200";
+        } else if (entry.type === 'promo' || entry.type === 'trial') {
+            amountColor = "text-purple-700";
+            icon = "fa-gift text-purple-600";
+            badgeBg = "bg-purple-50 text-purple-800 border-purple-200";
+        }
+
+        html += `
+            <div class="p-3 bg-white rounded-xl border border-slate-200/90 shadow-2xs flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div class="w-8 h-8 rounded-full ${badgeBg} border flex items-center justify-center shrink-0 text-xs">
+                        <i class="fa-solid ${icon}"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="font-bold text-xs text-slate-900 truncate">${entry.title}</div>
+                        <div class="text-[10px] text-slate-500 truncate">${entry.description}</div>
+                        <div class="text-[9px] text-slate-400 font-mono mt-0.5">${entry.date || ''} • Ref: ${entry.ref || ''}</div>
+                    </div>
+                </div>
+                <div class="text-right shrink-0">
+                    <span class="font-black font-mono text-sm ${amountColor} block">Rs. ${entry.amount}</span>
+                    <span class="text-[9px] font-bold px-1.5 py-0.2 rounded border ${badgeBg}">${entry.status}</span>
+                </div>
+            </div>
+        `;
+    });
+
+    container.innerHTML = html;
 }
 
 // User Deals & Refund Workflow
@@ -2914,7 +3328,28 @@ function openAuthModal(mode = 'login', bannerText = '') {
     document.getElementById('auth-modal').classList.remove('hidden');
 }
 
+function showAuthError(msg) {
+    const banner = document.getElementById('auth-error-banner');
+    const bannerText = document.getElementById('auth-error-banner-text');
+    if (banner && bannerText) {
+        bannerText.textContent = msg || "An error occurred. Please check your details.";
+        banner.classList.remove('hidden');
+        banner.classList.add('flex');
+    } else {
+        alert(msg);
+    }
+}
+
+function clearAuthError() {
+    const banner = document.getElementById('auth-error-banner');
+    if (banner) {
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+    }
+}
+
 function closeAuthModal() {
+    clearAuthError();
     const banner = document.getElementById('auth-modal-banner');
     if (banner) banner.classList.add('hidden');
     window.openSellAfterAuth = false;
@@ -2924,6 +3359,7 @@ function closeAuthModal() {
 window.closeAuthModal = closeAuthModal;
 
 function switchAuthTab(mode) {
+    clearAuthError();
     const loginForm = document.getElementById('auth-login-form');
     const regForm = document.getElementById('auth-register-form');
     const loginTab = document.getElementById('auth-tab-login');
@@ -2948,20 +3384,21 @@ function switchAuthTab(mode) {
 
 async function handleAuthLogin(e) {
     e.preventDefault();
+    clearAuthError();
     const identInput = document.getElementById('login-identifier');
     let ident = identInput ? identInput.value.trim() : '';
     const passInput = document.getElementById('login-password');
     const pass = passInput ? passInput.value : '';
 
     if (!ident || !pass) {
-        alert("Please enter both username/phone and password.");
+        showAuthError("Please enter both username/phone and password.");
         return;
     }
 
     // Strip spaces, dashes, parens if it looks like a phone number
     let cleanIdent = ident;
+    const digitsOnly = ident.replace(/[^0-9]/g, '');
     if (/[0-9]/.test(ident) && !ident.includes('@')) {
-        let digitsOnly = ident.replace(/[^0-9]/g, '');
         if (digitsOnly.startsWith('0092') && digitsOnly.length >= 13) {
             cleanIdent = '0' + digitsOnly.slice(4);
         } else if (digitsOnly.startsWith('92') && digitsOnly.length >= 12) {
@@ -3004,36 +3441,40 @@ async function handleAuthLogin(e) {
                     sessionStorage.setItem('bookzy_pending_sell_isbn', window.pendingSellIsbn);
                 }
             }
-            alert(`Welcome back, ${data.profile?.full_name || 'Reader'}!`);
             closeAuthModal();
             location.reload();
         } else {
             if (res.status === 404 || (data.error && data.error.toLowerCase().includes('not found'))) {
-                alert(data.error || "Account not found. Click 'Create Account' above to register in 10 seconds!");
-                if (typeof switchAuthTab === 'function') {
-                    switchAuthTab('register');
+                switchAuthTab('register');
+                // Strict check: NEVER overwrite phone input with a full name!
+                if (digitsOnly.length >= 10) {
                     const regPhone = document.getElementById('reg-phone');
-                    if (regPhone && cleanIdent) regPhone.value = cleanIdent;
+                    if (regPhone) regPhone.value = cleanIdent;
+                } else if (ident && !ident.includes('@')) {
+                    const regFullname = document.getElementById('reg-fullname');
+                    if (regFullname && !regFullname.value) regFullname.value = ident;
                 }
+                showAuthError(data.error || "Account not found. Please complete registration below to create your account.");
             } else {
-                alert(data.error || data.detail || "Login failed. Please check your credentials.");
+                showAuthError(data.error || data.detail || "Login failed. Please check your credentials.");
             }
         }
     } catch (err) {
         console.error("Login error:", err);
-        alert(err.message || "Network error during login. Please try again.");
+        showAuthError(err.message || "Network error during login. Please try again.");
     }
 }
 
 async function handleAuthRegister(e) {
     e.preventDefault();
+    clearAuthError();
     const fullname = document.getElementById('reg-fullname')?.value.trim() || '';
     const phoneRaw = document.getElementById('reg-phone')?.value.trim() || '';
     const city = document.getElementById('reg-city')?.value || 'Islamabad';
     const password = document.getElementById('reg-password')?.value || '';
 
     if (!fullname || !phoneRaw || !password) {
-        alert("Please fill in all required fields.");
+        showAuthError("Please fill in all required fields (Full Name, Mobile Number, Password).");
         return;
     }
 
@@ -3048,6 +3489,23 @@ async function handleAuthRegister(e) {
         cleanPhone = '0' + digitsOnly;
     } else if (digitsOnly.length === 11 && digitsOnly.startsWith('03')) {
         cleanPhone = digitsOnly;
+    }
+
+    if (cleanPhone.length < 11 || !cleanPhone.startsWith('03')) {
+        showAuthError("Please enter a valid 11-digit Pakistani phone number (e.g. 03001234567).");
+        return;
+    }
+
+    if (password.length < 4) {
+        showAuthError("Password must be at least 4 characters long.");
+        return;
+    }
+
+    const regBtn = e.target.querySelector('button[type="submit"]');
+    const origBtnHtml = regBtn ? regBtn.innerHTML : '';
+    if (regBtn) {
+        regBtn.disabled = true;
+        regBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Registering Account...';
     }
 
     try {
@@ -3084,16 +3542,23 @@ async function handleAuthRegister(e) {
                     sessionStorage.setItem('bookzy_pending_sell_isbn', window.pendingSellIsbn);
                 }
             }
-            alert(data.message || "Registration successful! Welcome to Bookzy AI.");
             closeAuthModal();
             location.reload();
         } else {
+            if (regBtn) {
+                regBtn.disabled = false;
+                regBtn.innerHTML = origBtnHtml;
+            }
             const errorMsg = data.error || data.detail || (typeof data === 'string' ? data : "Registration failed. Please check your details.");
-            alert(errorMsg);
+            showAuthError(errorMsg);
         }
     } catch (err) {
+        if (regBtn) {
+            regBtn.disabled = false;
+            regBtn.innerHTML = origBtnHtml;
+        }
         console.error("Registration error:", err);
-        alert(err.message || "Registration error. Please check your connection and try again.");
+        showAuthError(err.message || "Registration error. Please check your connection and try again.");
     }
 }
 

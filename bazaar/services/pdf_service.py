@@ -22,7 +22,127 @@ def _get_curriculum_data(title: str, subject: str, category: str, grade: str):
     """Returns rich, subject-specific table of contents, high-yield notes, and MCQs."""
     comb = f"{title} {subject} {category} {grade}".lower()
 
-    if 'physics' in comb:
+    if ('electromagnetism' in comb or 'modern physics' in comb or ('12th' in comb and 'physics' in comb) or ('fsc part-2' in comb and 'physics' in comb)):
+        toc = [
+            ("Unit 12: Electrostatics & Coulomb's Law", "Coulomb Force, Electric Field Intensity, Electric Flux, Gauss's Law & Capacitors", "Page 5"),
+            ("Unit 13: Current Electricity & Kirchhoff's Rules", "Ohm's Law, Resistivity, Electromotive Force (EMF), Kirchhoff's 1st and 2nd Rules", "Page 24"),
+            ("Unit 14: Electromagnetism & Lorentz Force", "Magnetic Field B, Ampere's Law, Force on Moving Charge, e/m Ratio of Electron, CRT", "Page 42"),
+            ("Unit 15: Electromagnetic Induction & Faraday's Law", "Lenz's Law, Mutual & Self Induction, Energy in Inductor, AC Generator, Transformers", "Page 65"),
+            ("Unit 16: Alternating Current (AC) Circuits", "Peak & RMS Values, Phase Difference, R-L-C Series & Parallel Resonance Circuits", "Page 88"),
+            ("Unit 17: Physics of Solids & Band Theory", "Crystalline Solids, Stress, Strain, Moduli of Elasticity, Conductors, Insulators", "Page 110"),
+            ("Unit 18: Electronics & Operational Amplifiers", "P-N Junction, Half & Full Wave Rectification, Transistors as Switches & Amplifiers", "Page 132"),
+            ("Unit 19: Dawn of Modern Physics & Quantum Theory", "Blackbody Radiation, Photoelectric Effect, Compton Scattering, de Broglie, Uncertainty", "Page 156"),
+        ]
+        notes = [
+            ("Coulomb & Electric Field Laws", "F = (1/(4*pi*eps_0))*(q1*q2)/r^2 | E = F/q | Gauss: Flux = Q_enclosed / eps_0 | C = eps_r * A / d"),
+            ("Ampere's Law & Lorentz Force", "F = q*(v x B) | F = I*(L x B) | Ampere: Sum(B . Delta_L) = mu_0 * I | Solenoid B = mu_0 * n * I"),
+            ("Electromagnetic Induction", "Emf = -N * (dPhi/dt) (Faraday) | Self Emf = -L * (dI/dt) | Energy in Inductor U_m = 0.5 * L * I^2"),
+            ("Photoelectric Effect Equation", "Einstein Photoelectric: h*f = Work Function (phi) + K.E_max | Threshold freq f_0 = phi / h"),
+            ("de Broglie & Uncertainty Principle", "de Broglie: lambda = h / p = h / (m*v) | Heisenberg: Delta_x * Delta_p >= h / (4*pi)"),
+        ]
+        mcqs = [
+            ("Q1: The SI unit of magnetic flux density (B) is:", "A) Weber", "B) Tesla", "C) Henry", "D) Farad", "Answer: B (Tesla = Weber / m^2 = N / (A * m))"),
+            ("Q2: In an ideal step-up transformer, which quantity decreases in secondary coil?", "A) Voltage", "B) Frequency", "C) Current", "D) Power", "Answer: C (Current decreases to conserve power: Vp*Ip = Vs*Is)"),
+            ("Q3: The photoelectric effect experimentally confirms the:", "A) Wave nature of light", "B) Particle nature of light", "C) Continuous nature of energy", "D) Longitudinal nature of light", "Answer: B (Einstein demonstrated light consists of discrete energy quanta/photons)"),
+            ("Q4: The wavelength of Compton scattered photon compared to incident photon is:", "A) Shorter", "B) Longer", "C) Unchanged", "D) Zero", "Answer: B (Scattered photon loses kinetic energy to electron, hence larger wavelength)"),
+        ]
+    elif ('theorem' in comb or 'solved theorems' in comb or ('9th' in comb and ('math' in comb or 'mathematics' in comb))):
+        toc = [
+            ("Unit 1: Matrices, Determinants & Cramer's Rule", "Order of Matrix, Adjoint, Multiplicative Inverse, System of Linear Equations", "Page 4"),
+            ("Unit 2: Real and Complex Numbers", "Laws of Exponents, Radicals, Arithmetic Operations on Complex Numbers, Modulus", "Page 22"),
+            ("Unit 3: Logarithms & Scientific Notation", "Laws of Logarithms, Common & Natural Logs, Characteristic and Mantissa", "Page 42"),
+            ("Unit 4: Algebraic Expressions & Formulas", "Surds, Rationalization of Denominators, Expansion of (a+b)^2, (a+b)^3 Identities", "Page 60"),
+            ("Unit 5: Factorization & Remainder Theorem", "Factorization Formulas, Factor Theorem, Remainder Theorem, Cubic Polynomials", "Page 82"),
+            ("Unit 6: Algebraic Manipulation, HCF & LCM", "HCF and LCM by Factorization & Long Division Method, Square Root by Division", "Page 104"),
+            ("Unit 9: Introduction to Coordinate Geometry", "Distance Formula d = sqrt((x2-x1)^2 + (y2-y1)^2), Collinear Points, Mid-Point", "Page 128"),
+            ("Unit 12: Board Theorems on Line & Angle Bisectors", "Compulsory Board Exam Theorems: Right Bisectors of Sides of a Triangle", "Page 152"),
+        ]
+        notes = [
+            ("Matrix Inversion & Cramer's Rule", "A^(-1) = adj(A) / det(A) (det(A) != 0) | Cramer: x = det(Ax)/det(A), y = det(Ay)/det(A)"),
+            ("Fundamental Logarithm Laws", "log_a(m*n) = log_a(m) + log_a(n) | log_a(m/n) = log_a(m) - log_a(n) | log_a(m^n) = n*log_a(m)"),
+            ("Core Algebraic Identities", "(a+b)^2 + (a-b)^2 = 2(a^2+b^2) | (a+b)^2 - (a-b)^2 = 4ab | a^3+b^3 = (a+b)(a^2-ab+b^2)"),
+            ("Remainder & Factor Theorems", "When polynomial P(x) is divided by (x - a), Remainder R = P(a). If P(a) = 0, (x - a) is a factor."),
+            ("Board Theorem 12.1 (Line Bisectors)", "Any point on the right bisector of a line segment is equidistant from its end points."),
+        ]
+        mcqs = [
+            ("Q1: The order of transpose of a 2x3 matrix is:", "A) 2x3", "B) 3x2", "C) 2x2", "D) 3x3", "Answer: B (Rows and columns are transposed: 3 rows, 2 columns)"),
+            ("Q2: The value of i^9 (iota raised to power 9) is equal to:", "A) 1", "B) -1", "C) i", "D) -i", "Answer: C (i^9 = (i^2)^4 * i = (-1)^4 * i = 1 * i = i)"),
+            ("Q3: In exponential form, if log_a(x) = y, then:", "A) x^y = a", "B) a^y = x", "C) y^a = x", "D) a^x = y", "Answer: B (By definition of logarithms, base a raised to power y equals x)"),
+            ("Q4: The distance between points A(1, 2) and B(4, 6) on the coordinate plane is:", "A) 3", "B) 4", "C) 5", "D) 25", "Answer: C (d = sqrt((4-1)^2 + (6-2)^2) = sqrt(9+16) = sqrt(25) = 5)"),
+        ]
+    elif ('reaction' in comb or ('10th' in comb and 'chem' in comb) or ('chemistry' in comb and 'mcq' in comb)):
+        toc = [
+            ("Unit 9: Chemical Equilibrium & Kc", "Reversible Reactions, Dynamic Equilibrium, Law of Mass Action, Units of Kc", "Page 5"),
+            ("Unit 10: Acids, Bases and Salts", "Arrhenius, Bronsted-Lowry & Lewis Concepts, pH Scale, Indicators, Neutralization", "Page 25"),
+            ("Unit 11: Organic Chemistry & Functional Groups", "Classification of Organic Compounds, Functional Groups, Homologous Series", "Page 48"),
+            ("Unit 12: Hydrocarbons (Alkanes, Alkenes, Alkynes)", "Combustion, Halogenation, Addition of Halogens, Oxidation of Alkynes with KMnO4", "Page 70"),
+            ("Unit 13: Biochemistry & Macromolecules", "Carbohydrates (Monosaccharides, Polysaccharides), Proteins, Amino Acids, Lipids", "Page 92"),
+            ("Unit 14: Environmental Chemistry — The Atmosphere", "Layers of Atmosphere, Troposphere, Greenhouse Effect, Acid Rain, Ozone Layer", "Page 114"),
+            ("Unit 15: Environmental Chemistry — Water Quality", "Soft vs Hard Water, Temporary Hardness Removal (Boiling, Clark's), Permanent Hardness", "Page 135"),
+            ("Unit 16: Chemical Industries & Metallurgy", "Basic Metallurgical Operations, Froth Floatation, Solvay's Process, Urea Synthesis", "Page 158"),
+        ]
+        notes = [
+            ("Law of Mass Action & Kc", "For aA + bB <=> cC + dD, Kc = [C]^c * [D]^d / ([A]^a * [B]^b) | When Delta_n = 0, Kc has no units"),
+            ("pH and Self-Ionization of Water", "Kw = [H+][OH-] = 1.0 x 10^-14 (at 25C) | pH = -log[H+] | pH + pOH = 14 | Acidic: pH < 7"),
+            ("Hydrocarbon Characteristic Reactions", "Alkanes undergo Substitution: CH4 + Cl2 -> CH3Cl + HCl | Alkenes undergo Addition: CH2=CH2 + Br2 -> CH2Br-CH2Br"),
+            ("Removal of Water Hardness", "Temporary Hardness: Boiling decomposes Ca(HCO3)2 -> CaCO3 (ppt) + H2O + CO2 | Permanent: Add Na2CO3"),
+            ("Industrial Manufacture of Urea", "2NH3 + CO2 -> NH2COONH4 (Ammonium carbamate) -> NH2-CO-NH2 (Urea) + H2O"),
+        ]
+        mcqs = [
+            ("Q1: When reaction quotient Qc is less than equilibrium constant Kc (Qc < Kc):", "A) Reaction proceeds in reverse", "B) Reaction proceeds forward", "C) Reaction is at equilibrium", "D) Reaction stops completely", "Answer: B (Forward reaction dominates until product concentration builds up to Kc)"),
+            ("Q2: According to the Lewis acid-base concept, an acid is a substance that:", "A) Donates a proton", "B) Accepts a proton", "C) Accepts an electron pair", "D) Donates an electron pair", "Answer: C (A Lewis acid is an electron-pair acceptor; e.g. BF3, AlCl3, H+)"),
+            ("Q3: The general molecular formula for the Alkene family of hydrocarbons is:", "A) CnH2n+2", "B) CnH2n", "C) CnH2n-2", "D) CnH2n-1", "Answer: B (Alkenes contain one carbon-carbon double bond, giving formula CnH2n)"),
+            ("Q4: Temporary hardness of water is caused by the presence of dissolved:", "A) Calcium sulphate", "B) Magnesium chloride", "C) Calcium bicarbonate", "D) Sodium carbonate", "Answer: C (Ca(HCO3)2 and Mg(HCO3)2 cause temporary hardness, removable by boiling)"),
+        ]
+    elif ('essay' in comb or ('10th' in comb and 'english' in comb) or ('english' in comb and 'grammar' in comb)):
+        toc = [
+            ("Unit 1: Hazrat Muhammad (S.A.W) An Embodiment of Justice", "Moral Virtues, Equity in Governance, Model for Humanity, Comprehension", "Page 4"),
+            ("Unit 2: Chinese New Year & Cultural Heritage", "Festive Celebrations, New Year Eve Dinner, Red Envelopes, Cultural Symbolism", "Page 20"),
+            ("Unit 3: Try Again (Poem by W.E. Hickson)", "Theme of Perseverance, Striving in Adversity, Courage, Poetic Devices", "Page 36"),
+            ("Unit 6: Television vs Newspapers — Comparative Analysis", "Depth of Coverage, Visual Immediacy, Analytical Rigor, Media Literacy", "Page 54"),
+            ("Section B: Standard High-Scoring Board Essays Outlines", "Quaid-e-Azam, My Ambition in Life, A True Muslim, Sports and Games, Libraries", "Page 75"),
+            ("Section C: Formal Examination Letters Outlines", "Letter to Editor on Public Sanitation, Letter to Mother on Health, Letter to Friend", "Page 98"),
+            ("Section D: Applied Grammar — Active & Passive Voice", "Rule Formulations for Present, Past, Future, Continuous & Perfect Tenses", "Page 118"),
+            ("Section E: Direct & Indirect Narration & Translation", "Reporting Verb Rules, Change of Pronouns, Tenses, Modals, Board Urdu Paragraphs", "Page 140"),
+        ]
+        notes = [
+            ("High-Scoring Essay Architecture", "Hook Intro + Clear Thesis Statement -> 3 Analytical Body Paragraphs with Evidence -> Synthesis Conclusion"),
+            ("Board Essay: Quaid-e-Azam Muhammad Ali Jinnah", "Emphasize: Integrity, constitutional perseverance, 14 points, August 11, 1947 speech, Unity Faith Discipline"),
+            ("Active to Passive Voice Formula", "Subject + Verb + Object -> Object + Helping Verb + Past Participle (V3) + by + Subject"),
+            ("Direct to Indirect Narration Principles", "Present Indefinite -> Past Indefinite | Said to -> Told | Today -> That day | Tomorrow -> Next day"),
+            ("Letter Writing Standard Layout", "Examination Hall, City A.B.C., Date -> Salutation -> Body Paragraphs -> Yours sincerely"),
+        ]
+        mcqs = [
+            ("Q1: In formal essay composition, the sentence stating the central argument is the:", "A) Topic sentence", "B) Thesis statement", "C) Supporting detail", "D) Rhetorical question", "Answer: B (The thesis statement states the governing claim of the entire essay)"),
+            ("Q2: Change into passive voice: 'The student wrote an outstanding essay.'", "A) An essay is written", "B) An outstanding essay was written by the student", "C) An essay had been written", "D) Student was writing essay", "Answer: B (Past indefinite active changes to was/were + V3)"),
+            ("Q3: Change into indirect: He said, 'I am reading a novel.'", "A) He said he reads a novel", "B) He said that he was reading a novel", "C) He told he is reading", "D) He asked if he read", "Answer: B (Present continuous shifts to past continuous with conjunction 'that')"),
+            ("Q4: Which poetic device is used in 'The wind whispered through the dark trees'?", "A) Metaphor", "B) Personification", "C) Alliteration", "D) Hyperbole", "Answer: B (Giving human attribute 'whispered' to non-human wind is personification)"),
+        ]
+    elif ('bio' in comb or 'diagram' in comb or 'fsc part-1' in comb):
+        toc = [
+            ("Unit 1: Introduction to Biology & Scientific Method", "Levels of Biological Organization, Biological Control, Cloning & Hydroponics", "Page 5"),
+            ("Unit 2: Biological Molecules & Biomembranes", "Water Thermodynamics, Carbohydrates, Polypeptides, Lipids & DNA Double Helix", "Page 26"),
+            ("Unit 3: Enzymes & Biocatalysis Kinetics", "Mechanism of Enzyme Action, Lock-and-Key vs Induced Fit, Competitive Inhibitors", "Page 48"),
+            ("Unit 4: The Cell, Organelles & Endomembrane System", "Ultrastructure of Eukaryotic Cell, Ribosomes, ER, Golgi Apparatus, Mitochondria", "Page 70"),
+            ("Unit 5: Variety of Life & Viral Pathology", "Binomial Nomenclature, Bacteriophage Lytic and Lysogenic Cycles, Retroviruses (HIV)", "Page 94"),
+            ("Unit 6: Kingdom Prokaryotae (Bacteria & Cyanobacteria)", "Gram-positive vs Gram-negative, Peptidoglycan, Flagella, Bacterial Nutrition", "Page 116"),
+            ("Unit 11: Bioenergetics, Photosynthesis & Respiration", "Chlorophyll Absorption, Light Reaction (Z-scheme), Calvin Cycle, Glycolysis, Krebs", "Page 138"),
+            ("Unit 14: Transport Mechanisms in Plants & Animals", "Cohesion-Tension Theory, Translocation in Phloem, Human Cardiac Cycle & ECG", "Page 162"),
+        ]
+        notes = [
+            ("Enzyme Catalytic Kinetics", "Enzymes lower Activation Energy (E_a) without being consumed | V_max & K_m (Michaelis constant)"),
+            ("Photosynthesis & Z-Scheme", "Non-cyclic Photophosphorylation produces ATP + NADPH2 | Photolysis of water releases O2 at PS-II"),
+            ("Cellular Respiration ATP Yield", "Glycolysis: Net 2 ATP + 2 NADH | Krebs Cycle: 2 ATP + 6 NADH + 2 FADH2 per glucose molecule"),
+            ("Plant Water Transport", "Dixon & Joly's Cohesion-Tension Theory: Transpiration pull drives continuous water column in xylem vessels"),
+            ("Human Heart Hemodynamics", "Cardiac Cycle: Atrial Systole (0.1s) -> Ventricular Systole (0.3s) -> Complete Diastole (0.4s) = 0.8s total"),
+        ]
+        mcqs = [
+            ("Q1: Which organelle is known as the primary site of cellular aerobic respiration?", "A) Ribosome", "B) Mitochondria", "C) Lysosome", "D) Endoplasmic Reticulum", "Answer: B (Mitochondria generate bulk ATP via Krebs cycle and electron transport chain)"),
+            ("Q2: In non-cyclic photophosphorylation, the electrons ejected from PS-II are replaced by:", "A) Carbon dioxide", "B) Photolysis of water", "C) NADPH", "D) PS-I directly", "Answer: B (Water splitting enzyme at PS-II oxidizes 2H2O into 4H+ + 4e- + O2)"),
+            ("Q3: The cell wall of bacteria is composed of a unique polymer called:", "A) Cellulose", "B) Peptidoglycan (Murein)", "C) Chitin", "D) Glycogen", "Answer: B (Peptidoglycan consists of polysaccharide chains cross-linked by short peptides)"),
+            ("Q4: Competitive enzyme inhibitors resemble the natural substrate and bind to:", "A) Allosteric site", "B) Active site", "C) Co-factor", "D) Ribosomal site", "Answer: B (Competitive inhibitors compete directly with substrate for the enzyme's active site)"),
+        ]
+    elif 'physics' in comb:
         toc = [
             ("Unit 1: Physical Quantities & Measurements", "International System of Units (SI), Vernier Calipers, Screw Gauge", "Page 5"),
             ("Unit 2: Kinematics & Equations of Motion", "Scalars vs Vectors, Speed, Velocity, Acceleration, Derivation of Equations", "Page 18"),
@@ -46,55 +166,7 @@ def _get_curriculum_data(title: str, subject: str, category: str, grade: str):
             ("Q3: The value of 'g' at the center of the Earth is:", "A) 9.8 m/s^2", "B) Infinite", "C) Zero", "D) 4.9 m/s^2", "Answer: C (Gravitational field is zero at center)"),
             ("Q4: Work done will be maximum when angle between Force and Displacement is:", "A) 0 degrees", "B) 45 degrees", "C) 90 degrees", "D) 180 degrees", "Answer: A (cos 0 = 1, maximum work)"),
         ]
-    elif 'chem' in comb:
-        toc = [
-            ("Unit 1: Fundamentals of Chemistry & Mole Concept", "Atomic Number, Mass Number, Avogadro's Number, Empirical & Molecular Formula", "Page 4"),
-            ("Unit 2: Structure of Atoms & Electronic Configuration", "Rutherford Model, Bohr Theory, Sub-shells (s, p, d, f) and Isotopes", "Page 22"),
-            ("Unit 3: Periodic Table & Periodicity of Properties", "Periodic Trends: Atomic Radius, Shielding Effect, Electronegativity, Ionization", "Page 40"),
-            ("Unit 4: Structure of Molecules & Chemical Bonding", "Ionic, Covalent, Coordinate Covalent Bonds, Intermolecular Hydrogen Bonding", "Page 58"),
-            ("Unit 5: Physical States of Matter & Gas Laws", "Boyle's Law, Charles's Law, Evaporation, Boiling Point, Allotropy", "Page 76"),
-            ("Unit 6: Solutions, Molarity & Solubility", "Saturated vs Unsaturated, Molarity (M = moles/dm^3), Colloids and Suspensions", "Page 94"),
-            ("Unit 7: Electrochemistry & Oxidation-Reduction", "Oxidation Numbers, Galvanic vs Electrolytic Cells, Corrosion and Prevention", "Page 112"),
-            ("Unit 8: Chemical Reactivity & Non-Metals", "Comparison of Metals and Non-Metals, Halogens, Inert Noble Gases", "Page 130"),
-        ]
-        notes = [
-            ("The Mole Concept & Avogadro", "Number of particles = Moles * 6.022 x 10^23 | Moles = Mass in grams / Molar Mass"),
-            ("Gas Laws Formulation", "Boyle's Law: P1*V1 = P2*V2 (T const) | Charles's Law: V1/T1 = V2/T2 (P const) | PV = nRT"),
-            ("Oxidation & Reduction", "Oxidation = Loss of Electrons (LEO) | Reduction = Gain of Electrons (GER)"),
-            ("Chemical Equilibrium Constant", "Kc = [Products]^coefficients / [Reactants]^coefficients | Le Chatelier's Principle"),
-            ("Acids, Bases and pH Scale", "pH = -log[H+] | pOH = -log[OH-] | pH + pOH = 14 at 25 degrees Celsius"),
-        ]
-        mcqs = [
-            ("Q1: The number of moles in 36 grams of pure water (H2O) is:", "A) 1 mole", "B) 2 moles", "C) 3 moles", "D) 18 moles", "Answer: B (Molar mass of H2O is 18 g/mol; 36/18 = 2)"),
-            ("Q2: In the Periodic Table, electronegativity across a period from left to right:", "A) Decreases", "B) Increases", "C) Remains Constant", "D) Fluctuates", "Answer: B (Nuclear charge increases)"),
-            ("Q3: Which sub-shell has the lowest energy level?", "A) 2s", "B) 1s", "C) 2p", "D) 3s", "Answer: B (1s is closest to nucleus)"),
-            ("Q4: Rusting of iron is an electrochemical reaction involving:", "A) Reduction only", "B) Oxidation only", "C) Redox Reaction", "D) Neutralization", "Answer: C (Iron is oxidized, Oxygen reduced)"),
-        ]
-    elif 'math' in comb or 'algebra' in comb or 'calculus' in comb:
-        toc = [
-            ("Unit 1: Matrices, Determinants & Cramer's Rule", "Types of Matrices, Adjoint, Inverse of 2x2 Matrix, System of Linear Equations", "Page 3"),
-            ("Unit 2: Real & Complex Numbers", "Radicals, Laws of Exponents, Complex Conjugates, Operations on z = a + bi", "Page 24"),
-            ("Unit 3: Logarithms & Scientific Notation", "Common vs Natural Logs, Laws of Logarithms, Characteristic & Mantissa", "Page 45"),
-            ("Unit 4: Algebraic Expressions & Formulas", "Surds, Rationalization, Fundamental Algebraic Identities, Polynomial Division", "Page 65"),
-            ("Unit 5: Factorization & Algebraic Manipulation", "Factorization Techniques, HCF & LCM, Square Root by Factorization & Division", "Page 88"),
-            ("Unit 6: Linear Equations & Inequalities", "Solving Equations with Absolute Values, Graphing Inequalities on Real Line", "Page 110"),
-            ("Unit 7: Quadratic Equations & Formula", "Standard Form ax^2+bx+c=0, Completing Square, Quadratic Formula, Discriminant", "Page 132"),
-            ("Unit 8: Practical Geometry & Trigonometry", "Pythagorean Theorem, Trigonometric Ratios (sin, cos, tan), Angle of Elevation", "Page 155"),
-        ]
-        notes = [
-            ("Quadratic Formula & Roots", "x = [-b +/- sqrt(b^2 - 4ac)] / (2a) | Discriminant Delta = b^2 - 4ac"),
-            ("Logarithmic Fundamental Laws", "log_a(m*n) = log_a(m) + log_a(n) | log_a(m/n) = log_a(m) - log_a(n) | log_a(m^n) = n*log_a(m)"),
-            ("Matrix Inversion & Cramer", "A^(-1) = adj(A) / det(A) (det(A) != 0) | Cramer: x = det(Ax)/det(A), y = det(Ay)/det(A)"),
-            ("Fundamental Trigonometric Identities", "sin^2(theta) + cos^2(theta) = 1 | 1 + tan^2(theta) = sec^2(theta) | 1 + cot^2(theta) = csc^2(theta)"),
-            ("Complex Number Arithmetic", "i^2 = -1 | z = a + bi -> conjugate z* = a - bi | Modulus |z| = sqrt(a^2 + b^2)"),
-        ]
-        mcqs = [
-            ("Q1: If discriminant b^2 - 4ac > 0 and is a perfect square, the roots are:", "A) Complex and unequal", "B) Real, rational and unequal", "C) Equal", "D) Irrational", "Answer: B (Positive perfect square gives rational roots)"),
-            ("Q2: The value of log_10(1000) is equal to:", "A) 1", "B) 2", "C) 3", "D) 10", "Answer: C (10^3 = 1000)"),
-            ("Q3: For a singular matrix A, its determinant det(A) must be:", "A) 1", "B) Positive", "C) Zero", "D) Non-zero", "Answer: C (By definition, singular matrix has det = 0)"),
-            ("Q4: The distance between points (0,0) and (3,4) is:", "A) 7", "B) 5", "C) 25", "D) 1", "Answer: B (sqrt(3^2 + 4^2) = sqrt(25) = 5)"),
-        ]
-    elif any(k in comb for k in ['anatomy', 'physiology', 'pathology', 'mbbs', 'medical', 'bio', 'mdcat']):
+    elif any(k in comb for k in ['anatomy', 'physiology', 'pathology', 'mbbs', 'medical']):
         toc = [
             ("Unit 1: Cellular Biology & Biomolecules", "Organelles, Cell Membrane, Carbohydrates, Lipids, Proteins & Enzyme Kinetics", "Page 6"),
             ("Unit 2: Human Anatomy & Osteology", "Axial and Appendicular Skeleton, Joint Types, Muscular Origin & Insertion", "Page 28"),
@@ -118,7 +190,7 @@ def _get_curriculum_data(title: str, subject: str, category: str, grade: str):
             ("Q3: Which hormone directly stimulates water reabsorption in the collecting ducts?", "A) Aldosterone", "B) Antidiuretic Hormone (ADH)", "C) Renin", "D) Atrial Natriuretic Peptide", "Answer: B (Vasopressin/ADH inserts Aquaporin-2 channels)"),
             ("Q4: The most abundant plasma protein responsible for oncotic pressure is:", "A) Albumin", "B) Fibrinogen", "C) Globulin", "D) Prothrombin", "Answer: A (Albumin maintains ~80% of intravascular oncotic pressure)"),
         ]
-    else:  # Literature, English, Novels, General
+    else:  # Literature, General
         toc = [
             ("Chapter 1: Narrative Context & Author Background", "Biographical Profile, Historical & Literary Setting, Core Themes & Motifs", "Page 4"),
             ("Chapter 2: Structural Synopsis & Plot Architecture", "Exposition, Rising Action, Central Climax, Falling Action & Resolution", "Page 18"),

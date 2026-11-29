@@ -72,6 +72,7 @@ urlpatterns = [
     path('api/unlocks/<uuid:unlock_id>/confirm_deal/', views.confirm_deal_made, name='api_confirm_deal'),
     path('api/unlocks/<uuid:unlock_id>/cancel_deal/', views.cancel_deal_refund, name='api_cancel_deal'),
     path('api/unlocks/<uuid:unlock_id>/request_refund/', views.request_deal_refund_api, name='api_request_deal_refund'),
+    path('api/wallet/history/', views.get_wallet_history, name='api_wallet_history'),
     path('api/reviews/create/', views.submit_seller_review, name='api_create_review'),
 
     # Phase 3 Payment Gateway APIs (JazzCash & Easypaisa)
