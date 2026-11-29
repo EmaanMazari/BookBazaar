@@ -24,6 +24,8 @@ urlpatterns = [
     # Auth & Profile APIs (Phase 1 & Phase 2)
     path('api/auth/register/', views.register_user, name='api_register'),
     path('api/auth/login/', views.login_user, name='api_login'),
+    path('api/login/', views.login_user, name='api_login_alias'),
+    path('api/token/', views.login_user, name='api_token_alias'),
     path('api/auth/logout/', views.logout_user, name='api_logout'),
     path('api/auth/demo_login/', views.demo_login, name='api_demo_login'),
     path('api/auth/demo-login/', views.demo_login, name='api_demo_login_dash'),

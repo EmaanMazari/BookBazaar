@@ -236,10 +236,24 @@ async function loadInitialData() {
         const isExplicitlyLoggedOut = localStorage.getItem('bookzy_logged_out') === 'true';
         const savedUserId = localStorage.getItem('bb_user_id');
         const savedToken = localStorage.getItem('bookloop_token');
+        let savedUserObj = null;
+        try {
+            const stored = localStorage.getItem('bookzy_user');
+            if (stored) savedUserObj = JSON.parse(stored);
+        } catch (e) {}
+
         if (isExplicitlyLoggedOut || (!savedUserId && !savedToken)) {
             STATE.currentUser = null;
         } else if (savedUserId) {
-            STATE.currentUser = STATE.allUsers.find(u => u.id == savedUserId) || null;
+            STATE.currentUser = STATE.allUsers.find(u => u.id == savedUserId) || savedUserObj || null;
+            if (STATE.currentUser && !STATE.allUsers.some(u => u.id == STATE.currentUser.id)) {
+                STATE.allUsers.unshift(STATE.currentUser);
+            }
+        } else if (savedUserObj) {
+            STATE.currentUser = savedUserObj;
+            if (!STATE.allUsers.some(u => u.id == STATE.currentUser.id)) {
+                STATE.allUsers.unshift(STATE.currentUser);
+            }
         } else {
             STATE.currentUser = null;
         }
@@ -405,6 +419,8 @@ function handleUserLogout() {
     STATE.currentUser = null;
     localStorage.removeItem('bookloop_token');
     localStorage.removeItem('bb_user_id');
+    localStorage.removeItem('bookzy_user');
+    localStorage.removeItem('bookbazaar_admin_token');
     localStorage.setItem('bookzy_logged_out', 'true');
     sessionStorage.removeItem('bookzy_session_active');
 
@@ -3417,6 +3433,13 @@ async function handleAuthLogin(e) {
         }
     }
 
+    const loginBtn = e.target.querySelector('button[type="submit"]');
+    const origBtnHtml = loginBtn ? loginBtn.innerHTML : '';
+    if (loginBtn) {
+        loginBtn.disabled = true;
+        loginBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Signing In...';
+    }
+
     try {
         const csrfToken = getCookie('csrftoken');
         const headers = { 'Content-Type': 'application/json' };
@@ -3424,8 +3447,13 @@ async function handleAuthLogin(e) {
 
         const res = await fetch('/api/auth/login/', {
             method: 'POST',
+            credentials: 'include',
             headers: headers,
-            body: JSON.stringify({ phone_or_username: cleanIdent, password: pass })
+            body: JSON.stringify({
+                phone_or_username: cleanIdent,
+                raw_identifier: ident,
+                password: pass
+            })
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
@@ -3440,6 +3468,23 @@ async function handleAuthLogin(e) {
             if (userId) {
                 localStorage.setItem('bb_user_id', userId);
             }
+            const userObj = data.profile || {
+                id: userId,
+                full_name: data.full_name || ident,
+                phone_number: data.phone || '',
+                city: data.city || 'Islamabad',
+                wallet_balance: data.wallet_balance || '0.00'
+            };
+            localStorage.setItem('bookzy_user', JSON.stringify(userObj));
+            STATE.currentUser = userObj;
+            if (!STATE.allUsers.some(u => u.id == userObj.id)) {
+                STATE.allUsers.unshift(userObj);
+            }
+            if (data.is_staff) {
+                localStorage.setItem('bookbazaar_admin_token', token);
+            }
+            updateUserUI();
+
             if (window.openSellAfterAuth) {
                 sessionStorage.setItem('bookzy_open_sell_after_reload', 'true');
                 if (window.pendingSellIsbn) {
@@ -3449,24 +3494,20 @@ async function handleAuthLogin(e) {
             closeAuthModal();
             location.reload();
         } else {
-            if (res.status === 404 || (data.error && data.error.toLowerCase().includes('not found'))) {
-                switchAuthTab('register');
-                // Strict check: NEVER overwrite phone input with a full name!
-                if (digitsOnly.length >= 10) {
-                    const regPhone = document.getElementById('reg-phone');
-                    if (regPhone) regPhone.value = cleanIdent;
-                } else if (ident && !ident.includes('@')) {
-                    const regFullname = document.getElementById('reg-fullname');
-                    if (regFullname && !regFullname.value) regFullname.value = ident;
-                }
-                showAuthError(data.error || "Account not found. Please complete registration below to create your account.");
-            } else {
-                showAuthError(data.error || data.detail || "Login failed. Please check your credentials.");
-            }
+            // STRICT PRESERVATION & BUG FIX:
+            // NEVER automatically switch to register tab on failed login!
+            // Show clear, specific inline red error message inside modal
+            const errorMsg = data.error || data.detail || (res.status === 404 ? "No account found with this mobile number or username. Please check your credentials or click 'Create Account' to register." : "Incorrect credentials. Please try again.");
+            showAuthError(errorMsg);
         }
     } catch (err) {
         console.error("Login error:", err);
         showAuthError(err.message || "Network error during login. Please try again.");
+    } finally {
+        if (loginBtn) {
+            loginBtn.disabled = false;
+            loginBtn.innerHTML = origBtnHtml;
+        }
     }
 }
 
@@ -3520,6 +3561,7 @@ async function handleAuthRegister(e) {
 
         const res = await fetch('/api/auth/register/', {
             method: 'POST',
+            credentials: 'include',
             headers: headers,
             body: JSON.stringify({
                 full_name: fullname,
@@ -3541,6 +3583,20 @@ async function handleAuthRegister(e) {
             if (userId) {
                 localStorage.setItem('bb_user_id', userId);
             }
+            const userObj = data.profile || {
+                id: userId,
+                full_name: data.full_name || fullname,
+                phone_number: data.phone || cleanPhone,
+                city: data.city || city,
+                wallet_balance: data.wallet_balance || '100.00'
+            };
+            localStorage.setItem('bookzy_user', JSON.stringify(userObj));
+            STATE.currentUser = userObj;
+            if (!STATE.allUsers.some(u => u.id == userObj.id)) {
+                STATE.allUsers.unshift(userObj);
+            }
+            updateUserUI();
+
             if (window.openSellAfterAuth) {
                 sessionStorage.setItem('bookzy_open_sell_after_reload', 'true');
                 if (window.pendingSellIsbn) {
@@ -5736,16 +5792,38 @@ async function handleOnboardExistingLogin(e) {
     if (errBanner) errBanner.classList.add('hidden');
 
     try {
+        const csrfToken = getCookie('csrftoken');
+        const headers = { 'Content-Type': 'application/json' };
+        if (csrfToken) headers['X-CSRFToken'] = csrfToken;
+
         const res = await fetch('/api/auth/login/', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            headers: headers,
             body: JSON.stringify({ phone_or_username: ident, password: pass })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok) {
+            localStorage.removeItem('bookzy_logged_out');
             sessionStorage.setItem('bookzy_session_active', 'true');
-            localStorage.setItem('bookloop_token', data.token);
-            localStorage.setItem('bb_user_id', data.profile.id);
+            const token = data.token || (data.profile && data.profile.token);
+            if (token) {
+                localStorage.setItem('bookloop_token', token);
+                STATE.authToken = token;
+            }
+            const userId = data.id || (data.profile && data.profile.id);
+            if (userId) {
+                localStorage.setItem('bb_user_id', userId);
+            }
+            const userObj = data.profile || {
+                id: userId,
+                full_name: data.full_name || ident,
+                phone_number: data.phone || '',
+                city: data.city || 'Islamabad',
+                wallet_balance: data.wallet_balance || '0.00'
+            };
+            localStorage.setItem('bookzy_user', JSON.stringify(userObj));
+            STATE.currentUser = userObj;
             if (data.is_staff) {
                 localStorage.setItem('bookbazaar_admin_token', data.token);
             }
@@ -5775,9 +5853,14 @@ async function handleOnboardAdminLogin(e) {
     if (errBanner) errBanner.classList.add('hidden');
 
     try {
+        const csrfToken = getCookie('csrftoken');
+        const headers = { 'Content-Type': 'application/json' };
+        if (csrfToken) headers['X-CSRFToken'] = csrfToken;
+
         const res = await fetch('/api/auth/login/', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            headers: headers,
             body: JSON.stringify({ phone_or_username: ident, password: pass })
         });
         const data = await res.json();

@@ -273,7 +273,7 @@ def normalize_phone_number(raw_phone):
     """
     Normalizes Pakistani phone numbers to standard 11-digit format (03XXXXXXXXX):
     - Strips whitespace, dashes (-), parens, pluses (+)
-    - Converts +923XXXXXXXXX, 923XXXXXXXXX, 00923XXXXXXXXX -> 03XXXXXXXXX
+    - Converts +923XXXXXXXXX, 923XXXXXXXXX, 00923XXXXXXXXX, 0923XXXXXXXXX -> 03XXXXXXXXX
     - Converts 3XXXXXXXXX -> 03XXXXXXXXX
     """
     if not raw_phone:
@@ -281,10 +281,14 @@ def normalize_phone_number(raw_phone):
     cleaned = ''.join(c for c in str(raw_phone) if c.isdigit())
     if cleaned.startswith('0092') and len(cleaned) >= 13:
         cleaned = '0' + cleaned[4:]
+    elif cleaned.startswith('092') and len(cleaned) >= 13:
+        cleaned = '0' + cleaned[3:]
     elif cleaned.startswith('92') and len(cleaned) >= 12:
         cleaned = '0' + cleaned[2:]
     elif len(cleaned) == 10 and cleaned.startswith('3'):
         cleaned = '0' + cleaned
+    elif len(cleaned) > 11 and cleaned[-10:].startswith('3'):
+        cleaned = '0' + cleaned[-10:]
     return cleaned
 
 
@@ -317,7 +321,11 @@ def register_user(request):
     if len(phone_clean) < 11 or not phone_clean.startswith('03'):
         return Response({'error': 'Please enter a valid 11-digit Pakistani phone number (e.g. 03001234567).'}, status=status.HTTP_400_BAD_REQUEST)
 
-    if UserProfile.objects.filter(phone_number=phone_clean).exists():
+    if UserProfile.objects.filter(
+        Q(phone_number=phone_clean) |
+        Q(phone_number=phone) |
+        Q(phone_number__endswith=phone_clean[1:])
+    ).exists():
         return Response({'error': 'This mobile number is already registered. Please Sign In.'}, status=status.HTTP_400_BAD_REQUEST)
 
     # Use atomic block with retry on transient SQLite lock
@@ -396,64 +404,148 @@ def register_user(request):
 
 
 @api_view(['POST'])
-@authentication_classes([TokenAuthentication, CsrfExemptSessionAuthentication])
+@authentication_classes([SafeTokenAuthentication, CsrfExemptSessionAuthentication])
 @permission_classes([AllowAny])
 def login_user(request):
     """
-    Secure login using Phone Number, Username, or Email and Password.
-    Returns Auth Token, UserProfile, and staff privilege status.
+    Bulletproof multi-format login using Mobile Number, Full Name, Username, or Email and Password.
+    Normalizes Pakistani phone formats (03001234567, 0300-1234567, +923001234567, 923001234567, etc.)
+    Returns Auth Token, UserProfile, and full profile details.
     """
     data = request.data
-    phone_or_user = str(data.get('phone_or_username', '')).strip()
+    phone_or_user = str(
+        data.get('phone_or_username') or
+        data.get('username') or
+        data.get('phone') or
+        data.get('phone_number') or
+        data.get('identifier') or
+        data.get('email') or
+        data.get('raw_identifier') or
+        ''
+    ).strip()
     password = str(data.get('password', '')).strip()
 
     if not phone_or_user or not password:
-        return Response({'error': 'Credentials are required.'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {'error': 'Mobile number or username and password are required.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
+    # 1. Normalize phone input if any digits are present
+    digits_only = ''.join(c for c in phone_or_user if c.isdigit())
     phone_clean = normalize_phone_number(phone_or_user)
 
-    profile = None
-    if phone_clean:
-        profile = UserProfile.objects.filter(phone_number=phone_clean).first()
+    # Generate candidate variations for phone number in database
+    last10 = ''
+    candidate_phones = set()
+    if phone_clean and len(phone_clean) == 11 and phone_clean.startswith('03'):
+        last10 = phone_clean[1:]  # e.g. 3087020450
+    elif len(digits_only) >= 10 and digits_only[-10:].startswith('3'):
+        last10 = digits_only[-10:]
+        phone_clean = f"0{last10}"
 
+    if last10:
+        candidate_phones.update([
+            phone_clean,                      # 03087020450
+            f"+92{last10}",                   # +923087020450
+            f"92{last10}",                    # 923087020450
+            f"0092{last10}",                  # 00923087020450
+            last10,                           # 3087020450
+            f"0{last10[:3]}-{last10[3:]}",    # 0308-7020450
+            f"0{last10[:3]} {last10[3:]}",    # 0308 7020450
+            f"+92-{last10[:3]}-{last10[3:]}", # +92-308-7020450
+            f"+92 {last10[:3]} {last10[3:]}", # +92 308 7020450
+            phone_or_user                     # original string
+        ])
+    elif digits_only:
+        candidate_phones.add(digits_only)
+        candidate_phones.add(phone_or_user)
+
+    # 2. Multi-Format Lookup on UserProfile
+    profile = None
+
+    # Check phone match first if phone candidates exist
+    if candidate_phones:
+        phone_q = Q(phone_number__in=list(candidate_phones))
+        if last10:
+            phone_q = phone_q | Q(phone_number__endswith=last10)
+        profile = UserProfile.objects.filter(phone_q).first()
+
+    # If not found by phone, search by full_name, username, email, first_name
     if not profile:
         profile = UserProfile.objects.filter(
-            Q(user__username__iexact=phone_or_user) | Q(user__email__iexact=phone_or_user)
+            Q(full_name__iexact=phone_or_user) |
+            Q(user__username__iexact=phone_or_user) |
+            Q(user__email__iexact=phone_or_user) |
+            Q(user__first_name__iexact=phone_or_user)
         ).first()
 
+    # If still not found and phone_clean exists, search user__username like user_03...
+    if not profile and phone_clean:
+        profile = UserProfile.objects.filter(
+            Q(user__username__iexact=f"user_{phone_clean}") |
+            Q(user__username__startswith=f"user_{phone_clean}")
+        ).first()
+
+    # 3. Lookup on Django User model directly (fallback or if no profile linked yet)
     target_user = None
     if profile and profile.user:
         target_user = profile.user
     else:
-        target_user = User.objects.filter(
-            Q(username__iexact=phone_or_user) | Q(email__iexact=phone_or_user)
-        ).first()
+        user_q = (
+            Q(username__iexact=phone_or_user) |
+            Q(email__iexact=phone_or_user) |
+            Q(first_name__iexact=phone_or_user)
+        )
+        if phone_clean:
+            user_q = user_q | Q(username__iexact=f"user_{phone_clean}") | Q(username__startswith=f"user_{phone_clean}")
+        target_user = User.objects.filter(user_q).first()
 
+        if target_user and not profile:
+            profile = getattr(target_user, 'profile', None) or UserProfile.objects.filter(user=target_user).first()
+
+    # If profile exists but profile.user was null
+    if profile and not target_user:
+        target_user = profile.user
+
+    # If no account could be found across all identifiers
     if not target_user:
-        return Response({'error': "Account not found. Click 'Create Account' above to register in 10 seconds!"}, status=status.HTTP_404_NOT_FOUND)
+        return Response({
+            'error': "No account found with this mobile number or username. Please check your credentials or click 'Create Account' to register."
+        }, status=status.HTTP_404_NOT_FOUND)
 
+    # Check if account is blocked
     if profile and profile.is_blocked:
         return Response({'error': 'This account has been blocked by Bookzy AI Admin.'}, status=status.HTTP_403_FORBIDDEN)
 
-    user = authenticate(username=target_user.username, password=password)
-    if not user:
-        return Response({'error': 'Incorrect password.'}, status=status.HTTP_401_UNAUTHORIZED)
+    # 4. Clean and bulletproof password verification
+    authenticated_user = authenticate(request=request, username=target_user.username, password=password)
+    if not authenticated_user:
+        if target_user.check_password(password):
+            authenticated_user = target_user
+        else:
+            return Response({'error': 'Incorrect password — please try again.'}, status=status.HTTP_401_UNAUTHORIZED)
 
-    django_login(request, user)
-    token, _ = Token.objects.get_or_create(user=user)
+    # 5. Establish Django Session & Auth Token
+    try:
+        django_login(request, authenticated_user, backend='django.contrib.auth.backends.ModelBackend')
+    except Exception as login_err:
+        logger.debug(f"Session login note during login_user: {login_err}")
+
+    token, _ = Token.objects.get_or_create(user=authenticated_user)
 
     if not profile:
         profile, _ = UserProfile.objects.get_or_create(
-            user=user,
+            user=authenticated_user,
             defaults={
-                'full_name': user.get_full_name() or user.username,
-                'phone_number': phone_clean or '03000000000',
-                'user_type': 'admin' if user.is_staff else 'student',
-                'city': 'Lahore'
+                'full_name': authenticated_user.get_full_name() or authenticated_user.first_name or authenticated_user.username,
+                'phone_number': phone_clean or (f"0300{random.randint(1000000, 9999999)}"),
+                'user_type': 'admin' if (authenticated_user.is_staff or authenticated_user.is_superuser) else 'student',
+                'city': 'Islamabad'
             }
         )
 
-    logger.info(f"User logged in: {user.username}")
+    logger.info(f"User logged in successfully: {authenticated_user.username} ({profile.phone_number})")
 
     profile_data = UserProfileSerializer(profile, context={'request': request, 'is_owner': True}).data
     profile_data['phone'] = profile.phone_number
@@ -470,8 +562,8 @@ def login_user(request):
         'city': profile.city,
         'wallet_balance': str(profile.wallet_balance),
         'free_unlocks_remaining': profile_data.get('free_trial_remaining', 2),
-        'is_staff': bool(user.is_staff or user.is_superuser)
-    })
+        'is_staff': bool(authenticated_user.is_staff or authenticated_user.is_superuser)
+    }, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
