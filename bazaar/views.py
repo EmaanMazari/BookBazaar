@@ -1091,14 +1091,17 @@ def create_listing(request):
     logger.info(f"Listing created: id={listing.id}, book='{book.title}', seller={seller.full_name}")
 
     listing_response_data = ListingSerializer(listing, context={'request': request}).data
-    listing_response_data['has_uploaded_pdf'] = bool(listing.pdf_binary or listing.pdf_file)
+    has_pdf_val = bool(listing.pdf_binary or listing.pdf_file)
+    listing_response_data['has_uploaded_pdf'] = has_pdf_val
+    listing_response_data['has_pdf'] = has_pdf_val
     if listing.pdf_binary:
         listing_response_data['pdf_url'] = f"/api/listings/{listing.id}/download-pdf/"
 
     return Response({
         'message': 'Listing created successfully!' if listing_status == 'active' else 'Listing submitted for admin approval.',
         'listing': listing_response_data,
-        'has_uploaded_pdf': bool(listing.pdf_binary or listing.pdf_file),
+        'has_uploaded_pdf': has_pdf_val,
+        'has_pdf': has_pdf_val,
         'interstitial_ad': ad_data
     }, status=status.HTTP_201_CREATED)
 
@@ -3921,9 +3924,11 @@ def download_listing_pdf(request, listing_id):
         response['Content-Length'] = len(pdf_bytes)
         return response
 
-    return Response({
-        'error': f"No uploaded soft-copy PDF file is attached to listing #{listing.id} ('{listing.book.title}')."
-    }, status=status.HTTP_404_NOT_FOUND)
+    return HttpResponse(
+        "No soft-copy PDF was uploaded for this listing.",
+        status=404,
+        content_type="text/plain"
+    )
 
 
 @api_view(['GET'])
@@ -3987,8 +3992,10 @@ def download_book_pdf(request, book_id):
         response['Content-Length'] = len(pdf_bytes)
         return response
 
-    return Response({
-        'error': f"No uploaded soft-copy PDF file is attached to book '{book.title}'."
-    }, status=status.HTTP_404_NOT_FOUND)
+    return HttpResponse(
+        "No soft-copy PDF was uploaded for this book.",
+        status=404,
+        content_type="text/plain"
+    )
 
 

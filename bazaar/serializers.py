@@ -6,6 +6,15 @@ from bazaar.models import (
     MarketplaceReport, AdminNotification
 )
 
+SEEDED_FREE_ISBNS = {
+    '978-969-900001-1',
+    '978-969-900002-8',
+    '978-969-900003-5',
+    '978-969-900004-2',
+    '978-969-900005-9',
+    '978-969-900006-6',
+}
+
 class UserProfileSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source='user.username', read_only=True)
     profile_picture_url = serializers.SerializerMethodField()
@@ -113,6 +122,7 @@ class ListingSerializer(serializers.ModelSerializer):
     is_favorited = serializers.SerializerMethodField()
     is_contact_unlocked = serializers.SerializerMethodField()
     has_uploaded_pdf = serializers.SerializerMethodField()
+    has_pdf = serializers.SerializerMethodField()
     pdf_url = serializers.SerializerMethodField()
     
     class Meta:
@@ -123,7 +133,7 @@ class ListingSerializer(serializers.ModelSerializer):
             'city', 'pickup_location', 'description', 'photo_url', 'image',
             'display_image', 'status', 'is_sponsored', 'is_free', 'target_age_group',
             'views_count', 'savings_percentage', 
-            'is_favorited', 'is_contact_unlocked', 'has_uploaded_pdf', 'pdf_url', 'created_at'
+            'is_favorited', 'is_contact_unlocked', 'has_uploaded_pdf', 'has_pdf', 'pdf_url', 'created_at'
         ]
 
     def get_seller_phone(self, obj):
@@ -168,8 +178,12 @@ class ListingSerializer(serializers.ModelSerializer):
     def get_has_uploaded_pdf(self, obj):
         return bool(obj.pdf_binary or obj.pdf_file)
 
+    def get_has_pdf(self, obj):
+        isbn = obj.book.isbn if obj.book else ''
+        return bool(obj.pdf_binary or obj.pdf_file or (isbn and (isbn in SEEDED_FREE_ISBNS or isbn.startswith('978-969-90000'))))
+
     def get_pdf_url(self, obj):
-        if obj.is_free or obj.price == Decimal('0.00') or obj.pdf_file or obj.pdf_binary:
+        if self.get_has_pdf(obj):
             return f"/api/listings/{obj.id}/download-pdf/"
         return None
 

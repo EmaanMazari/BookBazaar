@@ -769,8 +769,8 @@ function createBookCardHtml(item, options = {}) {
                         <span class="px-3 py-1 bg-slate-100 text-slate-600 font-bold rounded-xl text-xs border border-slate-200">
                             SOLD
                         </span>
-                    ` : (isFree || item.has_uploaded_pdf || Boolean(item.pdf_url) ? `
-                        <a href="/api/listings/${item.id}/download-pdf/" download 
+                    ` : (item.has_pdf === true ? `
+                        <a href="${item.pdf_url || `/api/listings/${item.id}/download-pdf/`}" download 
                            onclick="event.stopPropagation()"
                            title="Download Soft Copy (PDF)"
                            class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-900 border border-blue-200 hover:border-blue-300 font-extrabold rounded-xl text-xs transition-all shadow-xs flex items-center gap-1 active:scale-95">
@@ -781,12 +781,17 @@ function createBookCardHtml(item, options = {}) {
                                 class="px-3 py-1.5 ${isFree ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'} text-white font-bold rounded-xl text-xs transition-colors shadow-xs hover:shadow flex items-center gap-1 active:scale-95 cursor-pointer">
                             <span>${isFree ? 'Claim' : 'View Details'}</span>
                         </button>
+                    ` : (isFree ? `
+                        <button onclick="openUnlockModal(${item.id})" 
+                                class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs hover:shadow flex items-center gap-1 active:scale-95 cursor-pointer">
+                            <span>Free Physical Copy (Claim)</span>
+                        </button>
                     ` : `
                         <button onclick="openUnlockModal(${item.id})" 
                                 class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs hover:shadow flex items-center gap-1.5 active:scale-95 cursor-pointer">
                             <span>View Details</span>
                         </button>
-                    `)}
+                    `))}
                 </div>
             </div>
         </div>
@@ -2130,8 +2135,8 @@ function openUnlockModal(listingId) {
     const pdfWrapper = document.getElementById('modal-pdf-download-wrapper');
     const pdfBtn = document.getElementById('modal-pdf-download-btn');
     if (pdfWrapper && pdfBtn) {
-        if (isFree || listing.has_uploaded_pdf || Boolean(listing.pdf_url)) {
-            pdfBtn.href = `/api/listings/${listing.id}/download-pdf/`;
+        if (listing.has_pdf === true) {
+            pdfBtn.href = listing.pdf_url || `/api/listings/${listing.id}/download-pdf/`;
             pdfWrapper.classList.remove('hidden');
         } else {
             pdfWrapper.classList.add('hidden');
