@@ -2329,7 +2329,7 @@ function applyPromoCoupon() {
         STATE.appliedCouponCode = null;
         if (statusBox) statusBox.classList.add('hidden');
         if (errBanner && errMsg) {
-            errMsg.textContent = `Invalid coupon code '${code}'. Active student codes: BOOKZYFREE, IUB100, FREE50.`;
+            errMsg.textContent = "Invalid or expired promo coupon code.";
             errBanner.classList.remove('hidden');
             errBanner.classList.add('flex');
             errBanner.style.setProperty('display', 'flex', 'important');
@@ -2353,6 +2353,10 @@ function selectPaymentMethod(method) {
     const infoBox = document.getElementById('payment-method-details');
     if (!infoBox) return;
 
+    const payBtn = document.getElementById('pay-submit-btn');
+    const payText = document.getElementById('pay-submit-btn-text');
+    const payIcon = document.getElementById('pay-submit-icon');
+
     if (method === 'wallet') {
         const bal = parseFloat(STATE.currentUser?.wallet_balance || 0);
         const hasEnough = bal >= 50;
@@ -2370,11 +2374,24 @@ function selectPaymentMethod(method) {
                     </p>
                 ` : `
                     <p class="text-[11px] text-rose-700 font-bold leading-tight">
-                        ⚠️ Insufficient balance (Available: Rs. ${bal.toFixed(0)}, Required: Rs. 50). Please select JazzCash / Easypaisa below, or apply student promo coupon BOOKZYFREE above.
+                        ⚠️ Insufficient wallet balance — use a Free Promo Coupon or JazzCash / Easypaisa / NayaPay below
                     </p>
                 `}
             </div>
         `;
+        if (payBtn) {
+            if (hasEnough) {
+                payBtn.disabled = false;
+                payBtn.className = "w-full py-3 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white rounded-xl text-xs font-extrabold shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer";
+                if (payIcon) payIcon.className = "fa-solid fa-wallet";
+                if (payText) payText.textContent = "Pay via Refundable Wallet (Rs. 50)";
+            } else {
+                payBtn.disabled = true;
+                payBtn.className = "w-full py-3 bg-slate-200 text-slate-500 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-not-allowed";
+                if (payIcon) payIcon.className = "fa-solid fa-ban";
+                if (payText) payText.textContent = `Insufficient Wallet Balance (Rs. ${bal.toFixed(0)})`;
+            }
+        }
         return;
     }
 
@@ -2388,8 +2405,8 @@ function selectPaymentMethod(method) {
                 <span>Send Rs. 50 via ${providerName} to Bookzy Escrow (<strong>03017654321</strong>) using Challan Ref <strong>${STATE.currentChallanId || 'BZ-0000'}</strong>.</span>
             </div>
             <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Sender Mobile Number *</label>
-                <input type="text" id="pay-account-input" placeholder="03XXXXXXXXX" value="${defaultPhone}" 
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Sender Mobile Number (11 Digits) *</label>
+                <input type="text" id="pay-account-input" placeholder="03XXXXXXXXX" maxlength="11" value="${defaultPhone}" 
                        class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono">
             </div>
             <div>
@@ -2397,7 +2414,7 @@ function selectPaymentMethod(method) {
                     <label class="text-xs font-semibold text-slate-700">Transaction ID (TID) *</label>
                     <span class="text-[10px] text-rose-600 font-bold">Mandatory (11 Digits)</span>
                 </div>
-                <input type="text" id="pay-tid-input" placeholder="e.g. 10492837492" maxlength="16"
+                <input type="text" id="pay-tid-input" placeholder="e.g. 10492837492" maxlength="11"
                        class="w-full text-xs p-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono">
                 <p class="text-[10px] text-slate-500 mt-1">Enter the 11-digit TID from your payment confirmation SMS. Zero bypass without verified payment.</p>
             </div>
@@ -2410,6 +2427,13 @@ function selectPaymentMethod(method) {
             </div>
         </div>
     `;
+
+    if (payBtn) {
+        payBtn.disabled = false;
+        payBtn.className = "w-full py-3 bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700 text-white rounded-xl text-xs font-extrabold shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer";
+        if (payIcon) payIcon.className = "fa-solid fa-lock-open";
+        if (payText) payText.textContent = `Pay Rs. ${(STATE.platformFee || 50).toFixed(0)} & Unlock Contact`;
+    }
 }
 
 // Submit Payment & Unlock Contact
@@ -2440,7 +2464,7 @@ async function submitPaymentUnlock() {
             const bal = parseFloat(STATE.currentUser?.wallet_balance || 0);
             if (bal < 50) {
                 if (errBanner && errMsg) {
-                    errMsg.textContent = `Insufficient Refundable Wallet balance (Available: Rs. ${bal.toFixed(0)}, Required: Rs. 50). Please select JazzCash / Easypaisa or apply promo coupon BOOKZYFREE.`;
+                    errMsg.textContent = "Insufficient wallet balance — use a Free Promo Coupon or JazzCash / Easypaisa / NayaPay below";
                     errBanner.classList.remove('hidden');
                     errBanner.classList.add('flex');
                     errBanner.style.setProperty('display', 'flex', 'important');
@@ -2448,23 +2472,28 @@ async function submitPaymentUnlock() {
                 return;
             }
         } else {
-            const tidInput = document.getElementById('pay-tid-input');
-            const tidVal = tidInput ? tidInput.value.trim() : '';
-            const digitsOnly = tidVal.replace(/\D/g, '');
-            if (digitsOnly.length < 8) {
+            const accInput = document.getElementById('pay-account-input');
+            const rawSender = (accInput ? accInput.value : '').trim();
+            let senderDigits = rawSender.replace(/\D/g, '');
+            if (senderDigits.startsWith('92') && senderDigits.length === 12) {
+                senderDigits = '0' + senderDigits.substring(2);
+            }
+            if (senderDigits.length !== 11 || !senderDigits.startsWith('03')) {
                 if (errBanner && errMsg) {
-                    errMsg.textContent = "Please enter a valid Transaction ID (TID, minimum 8 digits) from your payment receipt to verify your Rs. 50 Challan payment.";
+                    errMsg.textContent = "Please enter a valid 11-digit Pakistani sender mobile number (03XXXXXXXXX).";
                     errBanner.classList.remove('hidden');
                     errBanner.classList.add('flex');
                     errBanner.style.setProperty('display', 'flex', 'important');
                 }
                 return;
             }
-            const accInput = document.getElementById('pay-account-input');
-            const accVal = accInput ? accInput.value.trim() : '';
-            if (accVal.replace(/\D/g, '').length < 10) {
+
+            const tidInput = document.getElementById('pay-tid-input');
+            const rawTid = (tidInput ? tidInput.value : '').trim();
+            const tidDigits = rawTid.replace(/\D/g, '');
+            if (tidDigits.length !== 11 || !/^\d{11}$/.test(rawTid)) {
                 if (errBanner && errMsg) {
-                    errMsg.textContent = "Please enter your sender mobile / account number (e.g. 03001234567).";
+                    errMsg.textContent = "Please enter a valid 11-digit Transaction ID (TID) from your payment receipt SMS.";
                     errBanner.classList.remove('hidden');
                     errBanner.classList.add('flex');
                     errBanner.style.setProperty('display', 'flex', 'important');
@@ -2613,13 +2642,16 @@ function showUnlockedContactResult(data) {
     const sc = data.seller_contact || {};
     const unlock = data.unlock || {};
     const isCoupon = unlock.payment_method === 'coupon' || Boolean(STATE.appliedCouponCode);
-    const isFreeTrial = parseFloat(unlock.fee_amount || 0) === 0 || unlock.payment_method === 'free_trial';
+    const isWallet = unlock.payment_method === 'wallet' || (unlock.transaction_id && String(unlock.transaction_id).startsWith('WAL'));
+    const isFreeTrial = (parseFloat(unlock.fee_amount || 0) === 0 && !isCoupon) || unlock.payment_method === 'free_trial';
 
-    let statusPill = `✅ PAID (Fee: Rs. ${unlock.fee_amount || 50} via ${(unlock.payment_method || 'JazzCash').toUpperCase()})`;
+    let statusPill = `✅ PAID (TID Verified)`;
     if (isCoupon) {
-        statusPill = `✅ PAID (Free Promo Coupon)`;
+        statusPill = `✅ PAID (Free Coupon)`;
+    } else if (isWallet) {
+        statusPill = `✅ PAID (Wallet)`;
     } else if (isFreeTrial) {
-        statusPill = `✅ PAID (Free Trial Promotion)`;
+        statusPill = `✅ PAID (Free Trial)`;
     }
 
     const cleanPhone = (sc.phone_number || '').replace(/\D/g, '').replace(/^0+/, '');
@@ -2738,12 +2770,15 @@ function renderYourCartData(data) {
 
     let html = '';
     buyerUnlocks.forEach(u => {
-        const isCoupon = u.payment_method === 'coupon' || (u.transaction_id && u.transaction_id.startsWith('CPN'));
-        const isFreeTrial = u.payment_method === 'free_trial' || parseFloat(u.fee_amount || 0) === 0;
+        const isCoupon = u.payment_method === 'coupon' || (u.transaction_id && String(u.transaction_id).startsWith('CPN'));
+        const isWallet = u.payment_method === 'wallet' || (u.transaction_id && String(u.transaction_id).startsWith('WAL'));
+        const isFreeTrial = (u.payment_method === 'free_trial' || parseFloat(u.fee_amount || 0) === 0) && !isCoupon;
 
-        let paymentPill = `<span class="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full">✅ PAID (Rs. ${parseFloat(u.fee_amount || 50).toFixed(0)})</span>`;
+        let paymentPill = `<span class="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full">✅ PAID (TID Verified)</span>`;
         if (isCoupon) {
             paymentPill = `<span class="bg-purple-100 text-purple-800 border border-purple-300 text-[10px] font-black px-2 py-0.5 rounded-full">✅ PAID (Free Coupon)</span>`;
+        } else if (isWallet) {
+            paymentPill = `<span class="bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black px-2 py-0.5 rounded-full">✅ PAID (Wallet)</span>`;
         } else if (isFreeTrial) {
             paymentPill = `<span class="bg-teal-100 text-teal-800 border border-teal-300 text-[10px] font-black px-2 py-0.5 rounded-full">✅ PAID (Free Trial)</span>`;
         }
@@ -4761,11 +4796,32 @@ async function handleCreateListingSubmit(e) {
     const isFree = document.getElementById('sell-is-free-toggle')?.checked || false;
     const targetAgeGroup = document.getElementById('sell-age-group-select')?.value || 'all';
 
+    const pdfFile = window.currentSelectedPdfFile || 
+                    document.getElementById('sell-pdf-file')?.files?.[0] || 
+                    document.getElementById('sell-pdf-file-input')?.files?.[0];
+
+    // Intelligently auto-populate title from PDF filename if empty
+    let titleVal = (document.getElementById('sell-title-input')?.value || '').trim();
+    if (!titleVal && pdfFile) {
+        let cleanName = pdfFile.name.replace(/\.pdf$/i, '').replace(/[\(\[\{]\d+[\)\]\}]/g, '').replace(/[_\-]+/g, ' ').trim();
+        titleVal = cleanName || pdfFile.name;
+        const titleEl = document.getElementById('sell-title-input');
+        if (titleEl) titleEl.value = titleVal;
+    }
+
+    // Default author to seller name or Community Donor if empty
+    let authorVal = (document.getElementById('sell-author-input')?.value || '').trim();
+    if (!authorVal) {
+        authorVal = (STATE.currentUser && STATE.currentUser.full_name) ? STATE.currentUser.full_name : 'Community Donor';
+        const authorEl = document.getElementById('sell-author-input');
+        if (authorEl) authorEl.value = authorVal;
+    }
+
     const formData = form ? new FormData(form) : new FormData();
     formData.set('seller_id', STATE.currentUser.id);
     formData.set('isbn', (document.getElementById('sell-isbn-input')?.value || '').trim());
-    formData.set('title', (document.getElementById('sell-title-input')?.value || '').trim());
-    formData.set('author', (document.getElementById('sell-author-input')?.value || '').trim());
+    formData.set('title', titleVal);
+    formData.set('author', authorVal);
     formData.set('price', isFree ? '0' : (document.getElementById('sell-price-input')?.value || '0'));
     formData.set('is_free', isFree ? 'true' : 'false');
     formData.set('target_age_group', targetAgeGroup);
@@ -4786,9 +4842,6 @@ async function handleCreateListingSubmit(e) {
         formData.set('image', imageFile, imageFile.name || 'book_photo.jpg');
     }
 
-    const pdfFile = window.currentSelectedPdfFile || 
-                    document.getElementById('sell-pdf-file')?.files?.[0] || 
-                    document.getElementById('sell-pdf-file-input')?.files?.[0];
     if (pdfFile) {
         formData.set('soft_copy_pdf', pdfFile, pdfFile.name || 'document.pdf');
         formData.set('pdf_file', pdfFile, pdfFile.name || 'document.pdf');
@@ -4802,11 +4855,12 @@ async function handleCreateListingSubmit(e) {
 
         const res = await fetch('/api/listings/create/', {
             method: 'POST',
+            credentials: 'include',
             headers: reqHeaders,
             body: formData
         });
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok) {
             const publishedListing = data.listing;
             if (publishedListing) {
@@ -4855,10 +4909,12 @@ async function handleCreateListingSubmit(e) {
                 alert(data.error || "Action Required: You have pending deals that require confirmation before you can list new books.");
                 return;
             }
-            alert(data.error || "Failed to publish listing.");
+            const errMsg = data.error || data.detail || (typeof data === 'string' ? data : (data.message || "Failed to publish listing. Please check required fields and try again."));
+            alert(errMsg);
         }
     } catch (err) {
-        alert("Listing creation network error.");
+        console.error("Listing creation error:", err);
+        alert(err.message || "Listing creation network error. Please try again.");
     }
 }
 
@@ -5035,6 +5091,17 @@ function setupEventListeners() {
                 const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
                 if (display) display.textContent = `${file.name} (${sizeMb} MB) — Ready to upload`;
                 if (badge) badge.classList.remove('hidden');
+
+                // Intelligently auto-populate title & author if empty so donation listing is effortless
+                const titleInput = document.getElementById('sell-title-input');
+                if (titleInput && !titleInput.value.trim()) {
+                    let clean = file.name.replace(/\.pdf$/i, '').replace(/[\(\[\{]\d+[\)\]\}]/g, '').replace(/[_\-]+/g, ' ').trim();
+                    titleInput.value = clean || file.name;
+                }
+                const authorInput = document.getElementById('sell-author-input');
+                if (authorInput && !authorInput.value.trim()) {
+                    authorInput.value = (STATE.currentUser && STATE.currentUser.full_name) ? STATE.currentUser.full_name : 'Community Donor';
+                }
             } else {
                 window.currentSelectedPdfFile = null;
                 if (badge) badge.classList.add('hidden');

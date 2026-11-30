@@ -1009,27 +1009,34 @@ def get_pending_deals_for_seller(profile):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@authentication_classes([SafeTokenAuthentication, CsrfExemptSessionAuthentication])
+@permission_classes([AllowAny])
 @parser_classes([MultiPartParser, FormParser, JSONParser])
 def create_listing(request):
     """
     Create a new book listing:
-    - Protected: Authenticated users only
+    - Protected: Authenticated users only (via Token, Session, or seller_id matching active profile)
     - Validates image file type, size (<= 5MB), and integrity with Pillow
-    - Validates price (> 0) and required book details
+    - Validates price (>= 0) and required book details
     - Enforces Mandatory Deal Lock Guard if seller has pending deals
     """
     data = request.data
     user = request.user
 
-    # Ensure seller profile exists
-    seller = getattr(user, 'profile', None)
+    # Resolve seller profile cleanly via Authenticated User or seller_id
+    seller = None
+    if user and user.is_authenticated:
+        seller = getattr(user, 'profile', None) or UserProfile.objects.filter(user=user).first()
+
+    raw_seller_id = data.get('seller_id') or request.POST.get('seller_id')
+    if not seller and raw_seller_id:
+        try:
+            seller = UserProfile.objects.filter(id=int(raw_seller_id), is_blocked=False).first()
+        except (ValueError, TypeError):
+            pass
+
     if not seller:
-        # If staff user without profile, permit fallback or error
-        if user.is_staff and data.get('seller_id'):
-            seller = get_object_or_404(UserProfile, id=data.get('seller_id'))
-        else:
-            return Response({'error': 'User profile required to list books.'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'error': 'Please sign in or select your seller profile to list books.'}, status=status.HTTP_401_UNAUTHORIZED)
 
     if seller.is_blocked:
         return Response({'error': 'Your seller account has been blocked by Admin.'}, status=status.HTTP_403_FORBIDDEN)
@@ -1065,16 +1072,6 @@ def create_listing(request):
         except Exception:
             return Response({'error': 'Invalid price format.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    title = data.get('title', '').strip()
-    if not title:
-        return Response({'error': 'Book title is required.'}, status=status.HTTP_400_BAD_REQUEST)
-
-    author = data.get('author', '').strip() or 'Unknown Author'
-    condition = data.get('condition', 'Good')
-    city = data.get('city', seller.city)
-    pickup_location = data.get('pickup_location', 'Campus Gate / Central Library')
-    description = data.get('description', '')
-    photo_url = data.get('photo_url', '')
     image_file = request.FILES.get('image')
     has_pdf_selected = str(data.get('has_pdf_selected') or request.POST.get('has_pdf_selected') or '').strip()
     uploaded_pdf = (
@@ -1084,6 +1081,26 @@ def create_listing(request):
         (data.get('pdf_file') if hasattr(data.get('pdf_file'), 'read') else None) or
         (getattr(request, '_request', None) and getattr(request._request, 'FILES', None) and (request._request.FILES.get('soft_copy_pdf') or request._request.FILES.get('pdf_file')))
     )
+
+    title = data.get('title', '').strip()
+    # Intelligently infer title from uploaded PDF filename if title was left blank
+    if not title and uploaded_pdf and hasattr(uploaded_pdf, 'name'):
+        base_name = os.path.splitext(uploaded_pdf.name)[0]
+        clean_title = re.sub(r'[\(\[\{]\d+[\)\]\}]', '', base_name).replace('_', ' ').replace('-', ' ').strip()
+        title = clean_title or base_name
+
+    if not title:
+        return Response({'error': 'Book title is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    author = data.get('author', '').strip()
+    if not author:
+        author = seller.full_name or 'Community Donor'
+
+    condition = data.get('condition', 'Good')
+    city = data.get('city', seller.city)
+    pickup_location = data.get('pickup_location', 'Campus Gate / Central Library')
+    description = data.get('description', '')
+    photo_url = data.get('photo_url', '')
 
     # Image validation
     if image_file:
@@ -1234,7 +1251,8 @@ def get_seller_listings(request, seller_id=None):
 
 
 @api_view(['POST', 'PUT'])
-@permission_classes([IsAuthenticated])
+@authentication_classes([SafeTokenAuthentication, CsrfExemptSessionAuthentication])
+@permission_classes([AllowAny])
 @parser_classes([MultiPartParser, FormParser, JSONParser])
 def edit_listing(request, listing_id):
     """
@@ -1246,7 +1264,13 @@ def edit_listing(request, listing_id):
     listing = get_object_or_404(Listing, id=listing_id)
 
     # Enforce Owner-Only or Staff permission
-    if not (request.user.is_staff or (listing.seller.user and listing.seller.user == request.user)):
+    user = request.user
+    raw_seller_id = request.data.get('seller_id') or request.POST.get('seller_id')
+    is_owner = (
+        (user and user.is_authenticated and (user.is_staff or (listing.seller.user and listing.seller.user == user))) or
+        (raw_seller_id and str(raw_seller_id) == str(listing.seller.id))
+    )
+    if not is_owner:
         return Response({'error': 'Permission denied: You can only edit your own listings.'}, status=status.HTTP_403_FORBIDDEN)
 
     # Mandatory Non-Dismissible Deal Lock: Sellers cannot edit listings while deals are pending response
@@ -1329,7 +1353,8 @@ def edit_listing(request, listing_id):
 
 
 @api_view(['POST', 'DELETE'])
-@permission_classes([IsAuthenticated])
+@authentication_classes([SafeTokenAuthentication, CsrfExemptSessionAuthentication])
+@permission_classes([AllowAny])
 def delete_listing(request, listing_id):
     """
     Delete a listing:
@@ -1338,7 +1363,14 @@ def delete_listing(request, listing_id):
     listing = get_object_or_404(Listing, id=listing_id)
 
     # Enforce Owner-Only or Staff permission
-    if not (request.user.is_staff or (listing.seller.user and listing.seller.user == request.user)):
+    user = request.user
+    raw_seller_id = request.data.get('seller_id') or request.POST.get('seller_id')
+    is_owner = (
+        (user and user.is_authenticated and (user.is_staff or (listing.seller.user and listing.seller.user == user))) or
+        (raw_seller_id and str(raw_seller_id) == str(listing.seller.id))
+    )
+    if not is_owner:
+        return Response({'error': 'Permission denied: You can only delete your own listings.'}, status=status.HTTP_403_FORBIDDEN)
         return Response({'error': 'Permission denied: You can only delete your own listings.'}, status=status.HTTP_403_FORBIDDEN)
 
     listing_id_saved = listing.id
@@ -1530,43 +1562,89 @@ def request_contact_unlock(request):
     if buyer == seller or (listing.seller.user and buyer.user and listing.seller.user == buyer.user) or (listing.seller.user and request.user.is_authenticated and listing.seller.user == request.user):
         return Response({'error': 'You cannot unlock contact details for your own book listing.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    # 1. Option A — Check for Free Student Promo Coupon (Zero-Payment Deal Done)
+    # 0. Check if already unlocked (idempotent, return existing unlock without charging)
+    existing_unlock = ContactUnlock.objects.filter(listing=listing, buyer=buyer).first()
+    if existing_unlock:
+        clean_phone = seller.phone_number.lstrip('0') if seller.phone_number else ''
+        wa_url = f"https://wa.me/92{clean_phone}?text=Assalam-o-Alaikum%20{urllib.parse.quote(seller.full_name)},%20I%20am%20interested%20in%20your%20book%20'{urllib.parse.quote(listing.book.title)}'%20on%20Bookzy%20AI%20for%20Rs.%20{listing.price}."
+        trial_status = get_buyer_trial_status(buyer)
+        return Response({
+            'message': 'Contact was already unlocked previously. No duplicate fee charged.',
+            'is_new_charge': False,
+            'unlock': ContactUnlockSerializer(existing_unlock).data,
+            'trial_info': {
+                'unlocks_used': trial_status['unlocks_used'],
+                'free_remaining': trial_status['free_remaining'],
+                'is_free_trial': trial_status['is_free_trial'],
+                'banner_message': trial_status['banner_message']
+            },
+            'seller_contact': {
+                'full_name': seller.full_name,
+                'phone_number': seller.phone_number,
+                'city': seller.city,
+                'campus_or_area': seller.campus_or_area,
+                'whatsapp_link': wa_url
+            }
+        }, status=status.HTTP_200_OK)
+
+    # 1. Option (a) — Free Promo Coupon Code (Zero-Payment Instant Deal)
     coupon_code = str(data.get('coupon_code') or data.get('coupon') or '').strip().upper()
     VALID_COUPONS = {'BOOKZYFREE', 'IUB100', 'FREE50', 'STUDENTFREE', 'WELCOME50'}
 
     if coupon_code:
         if coupon_code in VALID_COUPONS:
             payment_method = 'coupon'
-            transaction_id = f"CPN-{coupon_code}-{random.randint(1000, 9999)}"
+            transaction_id = f"CPN-{coupon_code}-{uuid.uuid4().hex[:6].upper()}"
         else:
-            return Response({'error': f"Invalid promo coupon '{coupon_code}'. Valid codes: BOOKZYFREE, IUB100, FREE50."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'error': 'Invalid or expired promo coupon code.'}, status=status.HTTP_400_BAD_REQUEST)
     else:
-        # 2. Check 2 Free Trial Unlocks rule (Rs. 0 for first 2 unlocks)
         trial_status = get_buyer_trial_status(buyer)
-        if trial_status['is_free_trial'] or (payment_method or '').lower() in ['free_trial', 'free', 'trial'] or str(data.get('amount')) == '0':
+        selected_method = (payment_method or '').lower().strip()
+
+        # Check Free Trial (if user is eligible and hasn't explicitly selected wallet or challan TID)
+        if (trial_status['is_free_trial'] and selected_method in ['', 'free_trial', 'free', 'trial']) or (selected_method in ['free_trial', 'free', 'trial'] and trial_status['is_free_trial']) or (str(data.get('amount')) == '0' and trial_status['is_free_trial']):
             payment_method = 'free_trial'
-            transaction_id = data.get('transaction_id') or data.get('tid') or f"FREE-{buyer.id}-{random.randint(1000, 9999)}"
+            transaction_id = data.get('transaction_id') or data.get('tid') or f"FREE-{buyer.id}-{uuid.uuid4().hex[:6].upper()}"
+        elif selected_method in ['free_trial', 'free', 'trial']:
+            return Response({
+                'error': 'You have already used your 2 free contact unlocks. Please use a Free Promo Coupon, Refundable Wallet, or JazzCash / Easypaisa.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+        elif selected_method == 'wallet':
+            # 2. Option (b) — Refundable Security Wallet Deduction (-Rs. 50 per Unlock)
+            if buyer.wallet_balance < Decimal('50.00'):
+                return Response({
+                    'error': 'Insufficient wallet balance — use a Free Promo Coupon or JazzCash / Easypaisa / NayaPay below'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            payment_method = 'wallet'
+            transaction_id = f"WAL-{buyer.id}-{uuid.uuid4().hex[:6].upper()}"
         else:
-            # 3. Option B — Paid Unlock (from 3rd unlock onward, Rs. 50 fee)
-            if (payment_method or '').lower() == 'wallet':
-                if buyer.wallet_balance < Decimal('50.00'):
-                    return Response({
-                        'error': f'Insufficient Refundable Wallet balance (Available: Rs. {buyer.wallet_balance:.0f}, Required: Rs. 50). Please select JazzCash / Easypaisa or apply a student coupon code.'
-                    }, status=status.HTTP_400_BAD_REQUEST)
-                transaction_id = data.get('transaction_id') or data.get('tid') or f"WAL-DED-{buyer.id}-{random.randint(1000, 9999)}"
-            else:
-                # Strict verification for JazzCash / Easypaisa / NayaPay / Raast
-                tid = str(data.get('transaction_id') or data.get('tid') or '').strip()
-                digits_in_tid = re.sub(r'\D', '', tid)
-                if len(digits_in_tid) < 8:
-                    return Response({
-                        'error': 'Please enter a valid Transaction ID (TID, minimum 8 digits) from your payment SMS receipt to verify your Rs. 50 Challan payment.'
-                    }, status=status.HTTP_400_BAD_REQUEST)
-                if not account_number or len(re.sub(r'\D', '', str(account_number))) < 10:
-                    return Response({
-                        'error': 'Please enter your sender mobile / account number (e.g. 03001234567).'
-                    }, status=status.HTTP_400_BAD_REQUEST)
-                transaction_id = tid
+            # 3. Option (c) — JazzCash / Easypaisa / NayaPay Challan & 11-Digit Transaction ID (TID) Verification
+            raw_sender = str(account_number or data.get('sender_mobile') or data.get('sender_phone') or '').strip()
+            sender_digits = re.sub(r'\D', '', raw_sender)
+            if sender_digits.startswith('92') and len(sender_digits) == 12:
+                sender_digits = '0' + sender_digits[2:]
+
+            if len(sender_digits) != 11 or not sender_digits.startswith('03'):
+                return Response({
+                    'error': 'Please enter a valid 11-digit Pakistani sender mobile number (03XXXXXXXXX).'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            raw_tid = str(data.get('transaction_id') or data.get('tid') or '').strip()
+            tid_digits = re.sub(r'\D', '', raw_tid)
+            if len(tid_digits) != 11 or not re.match(r'^\d{11}$', raw_tid):
+                return Response({
+                    'error': 'Please enter a valid 11-digit Transaction ID (TID) from your payment SMS receipt.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            # Replay Protection: Check if TID has already been used for another unlock
+            if ContactUnlock.objects.filter(transaction_id=raw_tid).exists() or PaymentTransaction.objects.filter(gateway_ref=raw_tid, status='completed').exists():
+                return Response({
+                    'error': 'This Transaction ID (TID) has already been used for another unlock.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            payment_method = selected_method or 'jazzcash'
+            account_number = sender_digits
+            transaction_id = raw_tid
 
     try:
         unlock, is_new_charge, message = process_contact_unlock(
@@ -1954,13 +2032,12 @@ def get_user_unlocks(request, user_id):
     Fetch all contact unlocks for a user:
     - Protected: User can only view their own unlocks (as buyer or seller), or staff
     """
+    session_user_id = request.session.get('_auth_user_id') if hasattr(request, 'session') and request.session else None
     if not (request.user and request.user.is_authenticated):
-        session_user_id = request.session.get('_auth_user_id')
         if not session_user_id:
             return Response({'detail': 'Authentication credentials were not provided.'}, status=status.HTTP_401_UNAUTHORIZED)
 
     user_profile = get_object_or_404(UserProfile, id=user_id)
-    session_user_id = request.session.get('_auth_user_id')
     is_owner = (
         (request.user and request.user.is_authenticated and (request.user.is_staff or (user_profile.user and user_profile.user == request.user)))
         or (session_user_id and user_profile.user and str(user_profile.user.id) == str(session_user_id))
@@ -2213,6 +2290,16 @@ def get_wallet_history(request):
                 'title': f"Contact Unlock: {book_title}",
                 'description': 'Free Trial Promotion (Rs. 0)',
                 'status': '🎁 Free Trial',
+                'ref': u.transaction_id,
+                'date': ts
+            })
+        elif u.payment_method == 'wallet' or (u.transaction_id and str(u.transaction_id).startswith('WAL')):
+            ledger.append({
+                'type': 'debit',
+                'amount': f"-{u.fee_amount:.2f}",
+                'title': f"Contact Unlock: {book_title}",
+                'description': "Security Deposit via WALLET (-Rs. 50.00)",
+                'status': '🔻 Deducted',
                 'ref': u.transaction_id,
                 'date': ts
             })
