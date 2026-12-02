@@ -123,12 +123,39 @@ class ProductionPolishVerificationTests(TestCase):
         res = self.client.get('/')
         html = res.content.decode('utf-8')
         self.assertIn('sell-pdf-copyright-confirm', html)
-        self.assertIn('pirated textbooks are strictly prohibited', html)
+        self.assertIn('Max 5 MB', html)
+        self.assertIn('Uploading scanned textbooks or copyrighted books is strictly prohibited.', html)
+        self.assertIn('I certify that this PDF contains ONLY my own handwritten/typed notes', html)
+        self.assertIn('Student Notes / Original PDF (Copyright-Safe)', html)
 
-        pdf_file = SimpleUploadedFile('my_notes.pdf', b'%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF', content_type='application/pdf')
+        pdf_bytes = b'%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF'
+        pdf_file = SimpleUploadedFile('my_notes.pdf', pdf_bytes, content_type='application/pdf')
         headers = {'HTTP_AUTHORIZATION': f'Token {self.seller_token.key}'}
 
-        # Blocked without copyright checkbox
+        # (a) > 5 MB PDF rejected with HTTP 400 on create and edit
+        oversized_bytes = b'%PDF-1.4\n' + (b'A' * (5 * 1024 * 1024 + 64))
+        oversized_pdf = SimpleUploadedFile('huge_notes.pdf', oversized_bytes, content_type='application/pdf')
+        res_oversized = self.client.post('/api/listings/create/', {
+            'title': 'Huge Study Notes',
+            'author': 'Bilal Ahmed',
+            'price': '0',
+            'is_free': 'true',
+            'city': 'Lahore',
+            'category': 'Free Study PDFs',
+            'copyright_confirmed': '1',
+            'soft_copy_pdf': oversized_pdf,
+        }, **headers)
+        self.assertEqual(res_oversized.status_code, 400)
+        self.assertIn('5 mb', res_oversized.json().get('error', '').lower())
+
+        oversized_pdf_edit = SimpleUploadedFile('huge_notes_edit.pdf', oversized_bytes, content_type='application/pdf')
+        res_oversized_edit = self.client.post(f'/api/listings/{self.listing.id}/edit/', {
+            'copyright_confirmed': '1',
+            'soft_copy_pdf': oversized_pdf_edit,
+        }, **headers)
+        self.assertEqual(res_oversized_edit.status_code, 400)
+
+        # (b) <= 5 MB PDF without copyright_confirmed='1' rejected with HTTP 400 on create and edit
         res_blocked = self.client.post('/api/listings/create/', {
             'title': 'Self Written Physics Notes',
             'author': 'Bilal Ahmed',
@@ -141,8 +168,36 @@ class ProductionPolishVerificationTests(TestCase):
         self.assertEqual(res_blocked.status_code, 400)
         self.assertIn('copyright', res_blocked.json().get('error', '').lower())
 
-        # Allowed when copyright declaration confirmed
-        pdf_file2 = SimpleUploadedFile('my_notes.pdf', b'%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF', content_type='application/pdf')
+        pdf_file_edit_blocked = SimpleUploadedFile('my_notes_edit.pdf', pdf_bytes, content_type='application/pdf')
+        res_edit_blocked = self.client.post(f'/api/listings/{self.listing.id}/edit/', {
+            'soft_copy_pdf': pdf_file_edit_blocked,
+        }, **headers)
+        self.assertEqual(res_edit_blocked.status_code, 400)
+        self.assertIn('copyright', res_edit_blocked.json().get('error', '').lower())
+
+        # Piracy keyword/title filter blocks commercial textbook/novel scans with HTTP 400
+        for bad_title, bad_filename in [
+            ('Physics Full Book Scan', 'physics_notes.pdf'),
+            ('Clean Title', 'pirated_edition.pdf'),
+            ('Complete Textbook PDF Edition', 'notes.pdf'),
+            ('Bestselling Novel Full Download', 'novel.pdf'),
+        ]:
+            bad_pdf = SimpleUploadedFile(bad_filename, pdf_bytes, content_type='application/pdf')
+            res_piracy = self.client.post('/api/listings/create/', {
+                'title': bad_title,
+                'author': 'Bilal Ahmed',
+                'price': '0',
+                'is_free': 'true',
+                'city': 'Lahore',
+                'category': 'Free Study PDFs',
+                'copyright_confirmed': '1',
+                'soft_copy_pdf': bad_pdf,
+            }, **headers)
+            self.assertEqual(res_piracy.status_code, 400, f"Expected piracy filter 400 for {bad_title} / {bad_filename}")
+            self.assertIn('copyright rules', res_piracy.json().get('error', '').lower())
+
+        # (c) Valid <= 5 MB study notes PDF with copyright_confirmed='1' succeeds and downloads cleanly
+        pdf_file2 = SimpleUploadedFile('my_notes.pdf', pdf_bytes, content_type='application/pdf')
         res_ok = self.client.post('/api/listings/create/', {
             'title': 'Self Written Physics Notes',
             'author': 'Bilal Ahmed',
@@ -150,7 +205,7 @@ class ProductionPolishVerificationTests(TestCase):
             'is_free': 'true',
             'city': 'Lahore',
             'category': 'Free Study PDFs',
-            'pdf_copyright_confirmed': 'true',
+            'copyright_confirmed': '1',
             'soft_copy_pdf': pdf_file2,
         }, **headers)
         self.assertEqual(res_ok.status_code, 201, res_ok.content)
@@ -158,6 +213,19 @@ class ProductionPolishVerificationTests(TestCase):
         dl_res = self.client.get(f'/api/listings/{created_id}/download-pdf/')
         self.assertEqual(dl_res.status_code, 200)
         self.assertEqual(dl_res['Content-Type'], 'application/pdf')
+        self.assertEqual(dl_res.content, pdf_bytes)
+
+        # Also verify edit_listing with <= 5 MB PDF and copyright_confirmed='1' succeeds
+        updated_bytes = b'%PDF-1.4\n%Updated student notes\n%%EOF'
+        pdf_file_edit_ok = SimpleUploadedFile('updated_notes.pdf', updated_bytes, content_type='application/pdf')
+        res_edit_ok = self.client.post(f'/api/listings/{created_id}/edit/', {
+            'copyright_confirmed': '1',
+            'soft_copy_pdf': pdf_file_edit_ok,
+        }, **headers)
+        self.assertEqual(res_edit_ok.status_code, 200, res_edit_ok.content)
+        dl_res2 = self.client.get(f'/api/listings/{created_id}/download-pdf/')
+        self.assertEqual(dl_res2.status_code, 200)
+        self.assertEqual(dl_res2.content, updated_bytes)
 
     def test_04_copyright_report_routes_to_admin_reports(self):
         buyer_headers = {'HTTP_AUTHORIZATION': f'Token {self.buyer_token.key}'}

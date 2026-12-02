@@ -1227,6 +1227,99 @@ def get_pending_deals_for_seller(profile):
     return deals_data
 
 
+MAX_SOFT_COPY_PDF_BYTES = 5 * 1024 * 1024
+
+PIRACY_BLOCKED_PHRASES = (
+    'full book scan',
+    'pirated',
+    'complete textbook pdf',
+    'complete textbook',
+    'bestselling novel full',
+    'full book pdf',
+    'scanned textbook',
+    'scanned novel',
+    'full novel pdf',
+    'complete novel pdf',
+    'full textbook',
+    'entire book pdf',
+    'commercial textbook',
+    'harry potter full',
+    'free download full book',
+    'torrent',
+    'libgen',
+    'z-lib',
+    'zlibrary',
+    'oceanofpdf',
+    'pdfdrive',
+)
+
+
+def _validate_and_extract_soft_copy_pdf(request, data, uploaded_pdf, title='', has_pdf_selected='0'):
+    """
+    Validate an uploaded soft-copy PDF for size (<= 5 MB), mandatory copyright
+    confirmation, and commercial-piracy keywords. Returns (pdf_bytes, filename, error_response).
+    """
+    if has_pdf_selected == '1' and (not uploaded_pdf or getattr(uploaded_pdf, 'size', 0) == 0):
+        return None, "", Response({
+            'error': 'PDF file was not received by server. Please re-select the PDF and try again.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    if not uploaded_pdf and has_pdf_selected != '1':
+        return None, "", None
+
+    raw_copyright = str(
+        request.POST.get('copyright_confirmed') or
+        data.get('copyright_confirmed') or
+        request.POST.get('pdf_copyright_confirmed') or
+        data.get('pdf_copyright_confirmed') or
+        ''
+    ).strip().lower()
+    if raw_copyright not in ['1', 'true', 'yes', 'on']:
+        return None, "", Response({
+            'error': 'You must confirm the copyright declaration checkbox before uploading a PDF file (uploading scanned or copyrighted textbooks/novels is strictly prohibited).'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    if not uploaded_pdf:
+        return None, "", None
+
+    filename = getattr(uploaded_pdf, 'name', '') or ''
+    if not filename.lower().endswith('.pdf'):
+        return None, "", Response({
+            'error': 'Uploaded soft copy must be a valid .pdf file.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    normalized_meta = re.sub(r'[_\-\.]+', ' ', f"{title or ''} {filename}").lower()
+    normalized_meta = re.sub(r'\s+', ' ', normalized_meta).strip()
+    if any(phrase in normalized_meta for phrase in PIRACY_BLOCKED_PHRASES):
+        return None, "", Response({
+            'error': 'Full commercial books/novels cannot be uploaded as PDFs due to copyright rules. Please upload only your own study notes or original writing (Max 5 MB).'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    if getattr(uploaded_pdf, 'size', 0) and uploaded_pdf.size > MAX_SOFT_COPY_PDF_BYTES:
+        return None, "", Response({
+            'error': 'File too large! Maximum allowed size is 5 MB so only concise notes or original writings can be uploaded.'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        uploaded_pdf.seek(0)
+        raw_bytes = uploaded_pdf.read()
+        if len(raw_bytes) == 0:
+            return None, "", Response({
+                'error': 'Uploaded PDF file is empty (0 bytes). Please select a valid PDF.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+        if len(raw_bytes) > MAX_SOFT_COPY_PDF_BYTES:
+            return None, "", Response({
+                'error': 'File too large! Maximum allowed size is 5 MB so only concise notes or original writings can be uploaded.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+        uploaded_pdf.seek(0)
+        return raw_bytes, filename, None
+    except Exception as read_err:
+        logger.warning(f"Could not read PDF bytes for listing: {read_err}")
+        return None, "", Response({
+            'error': f'Failed to process uploaded PDF file: {read_err}'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
 @api_view(['POST'])
 @authentication_classes([SafeTokenAuthentication, CsrfExemptSessionAuthentication])
 @permission_classes([AllowAny])
@@ -1328,44 +1421,12 @@ def create_listing(request):
         except ValidationError as e:
             return Response({'error': str(e.message if hasattr(e, 'message') else e)}, status=status.HTTP_400_BAD_REQUEST)
 
-    # Strict check: If user selected a PDF in the UI, verify server actually received the file
-    if has_pdf_selected == '1' and (not uploaded_pdf or uploaded_pdf.size == 0):
-        return Response({
-            'error': 'PDF file was not received by server. Please re-select the PDF and try again.'
-        }, status=status.HTTP_400_BAD_REQUEST)
-
-    # Mandatory Copyright & Piracy Safeguard for PDF Uploads
-    if uploaded_pdf or has_pdf_selected == '1':
-        raw_copyright = str(
-            data.get('pdf_copyright_confirmed') or
-            request.POST.get('pdf_copyright_confirmed') or
-            data.get('copyright_confirmed') or
-            ''
-        ).strip().lower()
-        if raw_copyright not in ['true', '1', 'yes', 'on']:
-            return Response({
-                'error': 'You must confirm the copyright declaration checkbox before uploading a PDF file (pirated textbooks are strictly prohibited).'
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-    # Soft Copy PDF validation & binary extraction (Optional — up to 25MB)
-    pdf_binary = None
-    pdf_filename = ""
-    if uploaded_pdf:
-        if not uploaded_pdf.name.lower().endswith('.pdf'):
-            return Response({'error': 'Uploaded soft copy must be a valid .pdf file.'}, status=status.HTTP_400_BAD_REQUEST)
-        if uploaded_pdf.size > 25 * 1024 * 1024:
-            return Response({'error': 'PDF file size exceeds 25MB limit.'}, status=status.HTTP_400_BAD_REQUEST)
-        try:
-            uploaded_pdf.seek(0)
-            raw_bytes = uploaded_pdf.read()
-            if len(raw_bytes) == 0:
-                return Response({'error': 'Uploaded PDF file is empty (0 bytes). Please select a valid PDF.'}, status=status.HTTP_400_BAD_REQUEST)
-            pdf_binary = raw_bytes
-            pdf_filename = uploaded_pdf.name
-            uploaded_pdf.seek(0)
-        except Exception as read_err:
-            logger.warning(f"Could not read PDF bytes for listing: {read_err}")
-            return Response({'error': f'Failed to process uploaded PDF file: {read_err}'}, status=status.HTTP_400_BAD_REQUEST)
+    # Soft Copy PDF validation & binary extraction (Optional — Max 5 MB)
+    pdf_binary, pdf_filename, pdf_err_response = _validate_and_extract_soft_copy_pdf(
+        request, data, uploaded_pdf, title=title, has_pdf_selected=has_pdf_selected
+    )
+    if pdf_err_response is not None:
+        return pdf_err_response
 
     board = data.get('education_board', 'Higher Education / University')
     grade_class = data.get('grade_class', 'Bachelor / BS / Undergrad')
@@ -1556,20 +1617,19 @@ def edit_listing(request, listing_id):
             return Response({'error': str(e.message if hasattr(e, 'message') else e)}, status=status.HTTP_400_BAD_REQUEST)
         listing.image = img
 
-    if 'soft_copy_pdf' in request.FILES or 'pdf_file' in request.FILES:
+    has_pdf_selected = str(data.get('has_pdf_selected') or request.POST.get('has_pdf_selected') or '').strip()
+    if 'soft_copy_pdf' in request.FILES or 'pdf_file' in request.FILES or has_pdf_selected == '1':
         uploaded_pdf = request.FILES.get('soft_copy_pdf') or request.FILES.get('pdf_file')
-        if not uploaded_pdf.name.lower().endswith('.pdf'):
-            return Response({'error': 'Uploaded soft copy must be a valid .pdf file.'}, status=status.HTTP_400_BAD_REQUEST)
-        if uploaded_pdf.size > 25 * 1024 * 1024:
-            return Response({'error': 'PDF file size exceeds 25MB limit.'}, status=status.HTTP_400_BAD_REQUEST)
-        listing.pdf_file = uploaded_pdf
-        try:
-            uploaded_pdf.seek(0)
-            listing.pdf_binary = uploaded_pdf.read()
-            listing.pdf_filename = uploaded_pdf.name
-            uploaded_pdf.seek(0)
-        except Exception as read_err:
-            logger.warning(f"Could not read PDF bytes on edit for listing: {read_err}")
+        effective_title = (data.get('title') or (listing.book.title if listing.book else '') or '').strip()
+        pdf_binary, pdf_filename, pdf_err_response = _validate_and_extract_soft_copy_pdf(
+            request, data, uploaded_pdf, title=effective_title, has_pdf_selected=has_pdf_selected
+        )
+        if pdf_err_response is not None:
+            return pdf_err_response
+        if uploaded_pdf:
+            listing.pdf_file = uploaded_pdf
+            listing.pdf_binary = pdf_binary
+            listing.pdf_filename = pdf_filename
 
     if 'status' in data:
         if data['status'] in dict(Listing.STATUS_CHOICES):

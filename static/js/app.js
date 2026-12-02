@@ -764,13 +764,20 @@ function createBookCardHtml(item, options = {}) {
                         `))}
                     </div>
                 </div>
+                ${Boolean(item.has_pdf) ? `
+                    <div class="pt-1">
+                        <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full leading-tight">
+                            📝 Student Notes / Original PDF (Copyright-Safe)
+                        </span>
+                    </div>
+                ` : ''}
                 <div class="flex items-center justify-between pt-1 border-t border-slate-50">
                     <a href="${detailUrl}" class="text-[10px] font-bold text-blue-700 hover:underline">Book Page →</a>
                     <button type="button" onclick="event.stopPropagation(); openReportModal(${item.id}, 'copyright_piracy')"
                             class="text-[10px] font-semibold text-slate-400 hover:text-rose-600 flex items-center gap-1 transition-colors cursor-pointer"
-                            title="Report Copyright or Piracy">
+                            title="Report Copyright to /admin-panel/ reports">
                         <i class="fa-solid fa-flag text-[9px]"></i>
-                        <span>Report Copyright / Piracy</span>
+                        <span>Report Copyright</span>
                     </button>
                 </div>
             </div>
@@ -4737,6 +4744,34 @@ function captureBookWebcamPhoto() {
 }
 window.captureBookWebcamPhoto = captureBookWebcamPhoto;
 
+const MAX_SOFT_COPY_PDF_BYTES = 5 * 1024 * 1024;
+const PDF_TOO_LARGE_MSG = "File too large! Maximum allowed size is 5 MB so only concise notes or original writings can be uploaded.";
+
+function showSellPdfError(msg) {
+    const errEl = document.getElementById('sell-pdf-error');
+    if (errEl) {
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+    }
+}
+
+function clearSellPdfError() {
+    const errEl = document.getElementById('sell-pdf-error');
+    if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+    }
+}
+
+function clearSellPdfSelection() {
+    window.currentSelectedPdfFile = null;
+    const pdfInput1 = document.getElementById('sell-pdf-file');
+    if (pdfInput1) pdfInput1.value = '';
+    const pdfInput2 = document.getElementById('sell-pdf-file-input');
+    if (pdfInput2) pdfInput2.value = '';
+    document.getElementById('sell-pdf-selected-badge')?.classList.add('hidden');
+}
+
 async function handleCreateListingSubmit(e) {
     e.preventDefault();
     if (!STATE.currentUser) {
@@ -4748,11 +4783,19 @@ async function handleCreateListingSubmit(e) {
     const isFree = document.getElementById('sell-is-free-toggle')?.checked || false;
     const targetAgeGroup = document.getElementById('sell-age-group-select')?.value || 'all';
 
+    clearSellPdfError();
     const pdfFile = window.currentSelectedPdfFile || 
                     document.getElementById('sell-pdf-file')?.files?.[0] || 
                     document.getElementById('sell-pdf-file-input')?.files?.[0];
 
     if (pdfFile) {
+        if (pdfFile.size > MAX_SOFT_COPY_PDF_BYTES) {
+            clearSellPdfSelection();
+            showSellPdfError(PDF_TOO_LARGE_MSG);
+            const pdfInput = document.getElementById('sell-pdf-file');
+            if (pdfInput) pdfInput.focus();
+            return;
+        }
         const copyrightCheckbox = document.getElementById('sell-pdf-copyright-confirm');
         const copyrightLabel = document.getElementById('sell-pdf-copyright-label');
         if (!copyrightCheckbox || !copyrightCheckbox.checked) {
@@ -4760,7 +4803,7 @@ async function handleCreateListingSubmit(e) {
                 copyrightLabel.classList.add('border-rose-500', 'bg-rose-50', 'ring-2', 'ring-rose-300');
             }
             if (copyrightCheckbox) copyrightCheckbox.focus();
-            alert("Copyright Confirmation Required: Please check the confirmation box confirming this PDF is your own notes, open-educational material, or non-copyrighted study guide (pirated textbooks are strictly prohibited).");
+            showSellPdfError("Copyright Certification Required: Please check the box certifying this PDF contains ONLY your own notes, solved MCQs, or original writing.");
             return;
         }
         if (copyrightLabel) {
@@ -4814,7 +4857,11 @@ async function handleCreateListingSubmit(e) {
         formData.set('soft_copy_pdf', pdfFile, pdfFile.name || 'document.pdf');
         formData.set('pdf_file', pdfFile, pdfFile.name || 'document.pdf');
         formData.set('has_pdf_selected', '1');
-        formData.set('pdf_copyright_confirmed', 'true');
+        formData.set('copyright_confirmed', '1');
+        formData.set('pdf_copyright_confirmed', '1');
+    } else {
+        formData.delete('copyright_confirmed');
+        formData.delete('pdf_copyright_confirmed');
     }
 
     try {
@@ -4852,16 +4899,12 @@ async function handleCreateListingSubmit(e) {
 
             // Clean up photo preview, pdf input, and form
             removeBookPhoto();
-            window.currentSelectedPdfFile = null;
-            const pdfInput1 = document.getElementById('sell-pdf-file');
-            if (pdfInput1) pdfInput1.value = '';
-            const pdfInput2 = document.getElementById('sell-pdf-file-input');
-            if (pdfInput2) pdfInput2.value = '';
+            clearSellPdfSelection();
+            clearSellPdfError();
             const copyrightCheckbox = document.getElementById('sell-pdf-copyright-confirm');
             if (copyrightCheckbox) copyrightCheckbox.checked = false;
             const copyrightLabel = document.getElementById('sell-pdf-copyright-label');
             if (copyrightLabel) copyrightLabel.classList.remove('border-rose-500', 'bg-rose-50', 'ring-2', 'ring-rose-300');
-            document.getElementById('sell-pdf-selected-badge')?.classList.add('hidden');
             document.getElementById('sell-book-form')?.reset();
 
             if (data.interstitial_ad) {
@@ -4883,6 +4926,9 @@ async function handleCreateListingSubmit(e) {
                 return;
             }
             const errMsg = data.error || data.detail || (typeof data === 'string' ? data : (data.message || "Failed to publish listing. Please check required fields and try again."));
+            if (res.status === 400 && /pdf|copyright|5\s*mb|commercial/i.test(errMsg)) {
+                showSellPdfError(errMsg);
+            }
             alert(errMsg);
         }
     } catch (err) {
@@ -5058,8 +5104,16 @@ function setupEventListeners() {
         sellPdfInput.addEventListener('change', (e) => {
             const badge = document.getElementById('sell-pdf-selected-badge');
             const display = document.getElementById('sell-pdf-filename-display');
+            clearSellPdfError();
             if (e.target.files && e.target.files.length > 0) {
                 const file = e.target.files[0];
+                if (file.size > MAX_SOFT_COPY_PDF_BYTES) {
+                    e.target.value = '';
+                    window.currentSelectedPdfFile = null;
+                    if (badge) badge.classList.add('hidden');
+                    showSellPdfError(PDF_TOO_LARGE_MSG);
+                    return;
+                }
                 window.currentSelectedPdfFile = file;
                 const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
                 if (display) display.textContent = `${file.name} (${sizeMb} MB) — Ready to upload`;

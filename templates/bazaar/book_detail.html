@@ -124,6 +124,9 @@
                                 <span class="px-2.5 py-1 bg-slate-100 text-slate-700 border border-slate-200 rounded-full text-[11px] font-semibold">{{ book.education_board }}</span>
                             {% endif %}
                             <span class="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full text-[11px] font-bold">First 2 Contact Unlocks Free</span>
+                            {% if has_pdf %}
+                                <span class="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-300 rounded-full text-[11px] font-bold">📝 Student Notes / Original PDF (Copyright-Safe)</span>
+                            {% endif %}
                         </div>
                         <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-snug">{{ book.title }}</h1>
                         <p class="text-sm text-slate-600 mt-1.5">By <strong class="text-slate-900">{{ book.author }}</strong></p>
