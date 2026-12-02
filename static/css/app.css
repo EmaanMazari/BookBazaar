@@ -349,6 +349,25 @@ section.tab-page,
     }
 }
 
+/* Unified Education Boards Pill Dropdown */
+#board-selector-pill {
+    position: relative;
+    max-width: 100%;
+}
+
+#board-selector-pill .board-pill-native-select {
+    opacity: 0 !important;
+    -webkit-appearance: none;
+    appearance: none;
+    font-size: 13px;
+}
+
+#board-selector-pill.active,
+#board-selector-pill.active span,
+#board-selector-pill.active i {
+    color: #ffffff !important;
+}
+
 /* Hide scrollbars for horizontal pill bars */
 .scrollbar-none::-webkit-scrollbar {
     display: none;

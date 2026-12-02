@@ -1110,6 +1110,23 @@ function renderPtbShelf(listings, filterClass = 'all') {
     container.innerHTML = filtered.slice(0, 8).map(item => createBookCardHtml(item)).join('');
 }
 
+const BOARD_PILL_SHORT_LABELS = {
+    punjab_board: '🎓 Punjab Board',
+    federal_board: '🎓 Federal Board',
+    sindh_board: '🎓 Sindh Board',
+    kpk_board: '🎓 KPK Board',
+    cambridge: '🎓 Cambridge'
+};
+
+function handleBoardPillChange(boardKey) {
+    if (!boardKey || boardKey === 'all') {
+        filterShelfSection('all');
+        return;
+    }
+    filterShelfSection(boardKey);
+}
+window.handleBoardPillChange = handleBoardPillChange;
+
 function setActiveShelfPill(shelfKey) {
     const pills = document.querySelectorAll('#shelf-pills-bar .shelf-pill-btn');
     pills.forEach(p => {
@@ -1122,6 +1139,24 @@ function setActiveShelfPill(shelfKey) {
             p.classList.add('text-slate-700', 'border-slate-200');
         }
     });
+
+    const boardPill = document.getElementById('board-selector-pill');
+    const boardLabel = document.getElementById('board-selector-label');
+    const boardSelect = document.getElementById('board-selector-select');
+
+    if (BOARD_PILL_SHORT_LABELS[shelfKey]) {
+        if (boardPill) {
+            boardPill.classList.add('active', 'bg-blue-600', 'text-white', 'shadow-xs');
+            boardPill.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
+        }
+        if (boardLabel) boardLabel.textContent = BOARD_PILL_SHORT_LABELS[shelfKey];
+        if (boardSelect) boardSelect.value = shelfKey;
+        return;
+    }
+
+    if (boardLabel) boardLabel.textContent = '🎓 Education Boards';
+    if (boardSelect) boardSelect.value = 'all';
+
     const activePill = document.getElementById(`shelf-pill-${shelfKey}`);
     if (activePill) {
         activePill.classList.add('active', 'bg-blue-600', 'text-white', 'shadow-xs');
@@ -1172,6 +1207,35 @@ function filterShelfSection(shelfKey) {
                 const board = (item.book?.education_board || '').toLowerCase();
                 const title = (item.book?.title || '').toLowerCase();
                 return cat === 'Federal Board' || board.includes('federal') || title.includes('federal') || title.includes('fbise');
+            }
+        },
+        sindh_board: {
+            label: 'Sindh Board (STBB)',
+            fn: (item) => {
+                const cat = item.book?.category || '';
+                const board = (item.book?.education_board || '').toLowerCase();
+                const title = (item.book?.title || '').toLowerCase();
+                const city = (item.city || '').toLowerCase();
+                return board.includes('sindh') || title.includes('sindh') || title.includes('stbb') || (cat === 'Sindh & KPK' && ['karachi', 'hyderabad', 'sukkur'].includes(city));
+            }
+        },
+        kpk_board: {
+            label: 'KPK Board (KPKB)',
+            fn: (item) => {
+                const cat = item.book?.category || '';
+                const board = (item.book?.education_board || '').toLowerCase();
+                const title = (item.book?.title || '').toLowerCase();
+                const city = (item.city || '').toLowerCase();
+                return board.includes('kpk') || title.includes('kpk') || title.includes('khyber') || (cat === 'Sindh & KPK' && ['peshawar', 'abbottabad'].includes(city));
+            }
+        },
+        cambridge: {
+            label: 'Cambridge (O / A Levels)',
+            fn: (item) => {
+                const cat = item.book?.category || '';
+                const board = (item.book?.education_board || '').toLowerCase();
+                const title = (item.book?.title || '').toLowerCase();
+                return board.includes('cambridge') || board.includes('edexcel') || title.includes('cambridge') || title.includes('o level') || title.includes('a level') || title.includes('igcse') || (cat.includes('O & A Level') && !board.includes('punjab') && !board.includes('federal'));
             }
         },
         sindh_kpk: {

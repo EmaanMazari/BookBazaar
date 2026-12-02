@@ -367,24 +367,27 @@
                 <!-- ============================================== -->
                 <!-- 📚 CRISP NON-OVERLAPPING CATEGORY NAVIGATOR -->
                 <!-- ============================================== -->
-                <div class="mb-4">
+                <div class="mb-4 w-full max-w-full overflow-hidden">
                     <div class="flex items-center flex-nowrap lg:flex-wrap gap-1.5 pb-2 text-xs overflow-x-auto lg:overflow-x-visible whitespace-nowrap scrollbar-none" id="shelf-pills-bar">
                         <button type="button" onclick="filterShelfSection('all')" id="shelf-pill-all" 
                                 class="shelf-pill-btn active px-3 py-1.5 bg-blue-600 text-white font-extrabold rounded-xl shadow-xs shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
                             <i class="fa-solid fa-layer-group text-xs"></i> <span>All Books</span>
                         </button>
-                        <button type="button" onclick="filterShelfSection('punjab_board')" id="shelf-pill-punjab_board" 
-                                class="shelf-pill-btn px-3 py-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
-                            <i class="fa-solid fa-book-bookmark text-blue-600 text-xs"></i> <span>Punjab Board</span>
-                        </button>
-                        <button type="button" onclick="filterShelfSection('federal_board')" id="shelf-pill-federal_board" 
-                                class="shelf-pill-btn px-3 py-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
-                            <i class="fa-solid fa-building-columns text-indigo-600 text-xs"></i> <span>Federal Board</span>
-                        </button>
-                        <button type="button" onclick="filterShelfSection('sindh_kpk')" id="shelf-pill-sindh_kpk" 
-                                class="shelf-pill-btn px-3 py-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
-                            <i class="fa-solid fa-graduation-cap text-teal-600 text-xs"></i> <span>Sindh &amp; KPK</span>
-                        </button>
+                        <div id="board-selector-pill" 
+                             class="shelf-pill-btn relative inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-700 font-bold rounded-xl shrink-0 whitespace-nowrap transition-all cursor-pointer select-none overflow-hidden">
+                            <span id="board-selector-label" class="pointer-events-none flex items-center gap-1">🎓 Education Boards</span>
+                            <i class="fa-solid fa-chevron-down text-[9px] opacity-75 pointer-events-none"></i>
+                            <select id="board-selector-select" aria-label="Select Education Board"
+                                    onchange="handleBoardPillChange(this.value)"
+                                    class="board-pill-native-select absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                                <option value="all">All Education Boards</option>
+                                <option value="punjab_board">Punjab Board (PTB / BISE)</option>
+                                <option value="federal_board">Federal Board (FBISE)</option>
+                                <option value="sindh_board">Sindh Board (STBB)</option>
+                                <option value="kpk_board">KPK Board (KPKB)</option>
+                                <option value="cambridge">Cambridge (O / A Levels)</option>
+                            </select>
+                        </div>
                         <button type="button" onclick="filterShelfSection('medical')" id="shelf-pill-medical" 
                                 class="shelf-pill-btn px-3 py-1.5 bg-white border border-slate-200 hover:border-rose-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
                             <i class="fa-solid fa-stethoscope text-rose-600 text-xs"></i> <span>Medical &amp; MBBS</span>
