@@ -54,36 +54,6 @@ function getAuthHeaders(extra = {}) {
     return headers;
 }
 
-async function syncUserAuthToken(userId) {
-    if (!userId) return null;
-    try {
-        const csrfToken = getCookie('csrftoken');
-        const headers = { 'Content-Type': 'application/json' };
-        if (csrfToken) headers['X-CSRFToken'] = csrfToken;
-
-        const res = await fetch('/api/auth/demo_login/', {
-            method: 'POST',
-            headers: headers,
-            body: JSON.stringify({ user_id: userId })
-        });
-        if (res.ok) {
-            const data = await res.json();
-            if (data.token) {
-                STATE.authToken = data.token;
-                localStorage.setItem('bookloop_token', data.token);
-                return data.token;
-            }
-        } else {
-            console.warn("Auth token sync response:", res.status);
-            localStorage.removeItem('bookloop_token');
-            STATE.authToken = null;
-        }
-    } catch (e) {
-        console.warn("Auth token sync error:", e);
-    }
-    return null;
-}
-
 // Bilingual Translations (English & Urdu)
 const I18N = {
     en: {
@@ -194,7 +164,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     initReaderProfile();
     await loadInitialData();
     setupEventListeners();
-    renderUserSwitcher();
     setupAiPriceAdvisor();
     await loadAiRecommendations();
     switchTab('home');
@@ -216,52 +185,67 @@ document.addEventListener('DOMContentLoaded', async () => {
             setTimeout(() => openSellSection(), 300);
         }
     }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const unlockId = urlParams.get('unlock');
+    if (unlockId && typeof openUnlockModal === 'function') {
+        setTimeout(() => openUnlockModal(parseInt(unlockId, 10)), 250);
+    }
 });
 
-// Load profiles, listings, ads, platform fee
+// Load listings, ads, and authenticated user profile
 async function loadInitialData() {
     try {
-        const [usersRes, listingsRes, adsRes] = await Promise.all([
-            fetch('/api/auth/profiles/'),
+        const [listingsRes, adsRes] = await Promise.all([
             fetch('/api/listings/'),
             fetch('/api/ads/')
         ]);
 
-        STATE.allUsers = await usersRes.json();
         STATE.allListings = await listingsRes.json();
         STATE.listings = STATE.allListings;
         STATE.ads = await adsRes.json();
 
-        // User session initialization (Guest default for new visitors)
+        // User session initialization (strictly from verified auth token)
         const isExplicitlyLoggedOut = localStorage.getItem('bookzy_logged_out') === 'true';
-        const savedUserId = localStorage.getItem('bb_user_id');
         const savedToken = localStorage.getItem('bookloop_token');
-        let savedUserObj = null;
-        try {
-            const stored = localStorage.getItem('bookzy_user');
-            if (stored) savedUserObj = JSON.parse(stored);
-        } catch (e) {}
 
-        if (isExplicitlyLoggedOut || (!savedUserId && !savedToken)) {
+        if (isExplicitlyLoggedOut || !savedToken || savedToken === 'null' || savedToken === 'undefined') {
             STATE.currentUser = null;
-        } else if (savedUserId) {
-            STATE.currentUser = STATE.allUsers.find(u => u.id == savedUserId) || savedUserObj || null;
-            if (STATE.currentUser && !STATE.allUsers.some(u => u.id == STATE.currentUser.id)) {
-                STATE.allUsers.unshift(STATE.currentUser);
-            }
-        } else if (savedUserObj) {
-            STATE.currentUser = savedUserObj;
-            if (!STATE.allUsers.some(u => u.id == STATE.currentUser.id)) {
-                STATE.allUsers.unshift(STATE.currentUser);
-            }
+            STATE.authToken = null;
         } else {
-            STATE.currentUser = null;
+            STATE.authToken = savedToken;
+            try {
+                const meRes = await fetch('/api/auth/me/', {
+                    headers: getAuthHeaders()
+                });
+                if (meRes.ok) {
+                    STATE.currentUser = await meRes.json();
+                    localStorage.setItem('bookzy_user', JSON.stringify(STATE.currentUser));
+                    if (STATE.currentUser?.id) {
+                        localStorage.setItem('bb_user_id', STATE.currentUser.id);
+                    }
+                } else {
+                    localStorage.removeItem('bookloop_token');
+                    localStorage.removeItem('bb_user_id');
+                    localStorage.removeItem('bookzy_user');
+                    STATE.currentUser = null;
+                    STATE.authToken = null;
+                }
+            } catch (meErr) {
+                console.warn("Session refresh notice:", meErr);
+                try {
+                    const stored = localStorage.getItem('bookzy_user');
+                    STATE.currentUser = stored ? JSON.parse(stored) : null;
+                } catch (e) {
+                    STATE.currentUser = null;
+                }
+            }
         }
 
         // If reader profile doesn't exist yet, populate from currentUser if available
         if (!getSavedReaderProfile() && STATE.currentUser) {
             STATE.readerProfile = {
-                name: STATE.currentUser.full_name || 'Ayesha',
+                name: STATE.currentUser.full_name || 'Reader',
                 age_group: STATE.currentUser.age_group || 'teens',
                 city: STATE.currentUser.city || 'Lahore',
                 interests: (STATE.currentUser.reading_interests || 'free_only,ptb_textbooks').split(',').map(s => s.trim())
@@ -270,55 +254,11 @@ async function loadInitialData() {
 
         renderAds();
         renderListings(STATE.listings);
-        if (STATE.currentUser) {
-            await syncUserAuthToken(STATE.currentUser.id);
-        }
         updateUserUI();
         updateReaderHeaderUI();
     } catch (err) {
         console.error("Initialization error:", err);
     }
-}
-
-// User Switcher Setup (For rapid testing across mobile and desktop)
-function renderUserSwitcher() {
-    const switchers = [
-        document.getElementById('user-selector'),
-        document.getElementById('user-selector-mobile')
-    ].filter(Boolean);
-
-    if (!switchers.length) return;
-
-    const optionsHtml = STATE.allUsers.map(u => `
-        <option value="${u.id}" ${STATE.currentUser && STATE.currentUser.id === u.id ? 'selected' : ''}>
-            ${u.full_name} (${u.user_type === 'admin' ? 'Admin' : u.city})
-        </option>
-    `).join('');
-
-    switchers.forEach(sw => {
-        sw.innerHTML = optionsHtml;
-        if (STATE.currentUser) sw.value = STATE.currentUser.id;
-
-        sw.addEventListener('change', async (e) => {
-            const selectedId = e.target.value;
-            STATE.currentUser = STATE.allUsers.find(u => u.id == selectedId);
-            localStorage.setItem('bb_user_id', selectedId);
-            switchers.forEach(s => s.value = selectedId);
-            await syncUserAuthToken(selectedId);
-            updateUserUI();
-            if (typeof checkSellerPendingDeals === 'function') {
-                await checkSellerPendingDeals();
-            }
-            if (typeof loadAiRecommendations === 'function') {
-                loadAiRecommendations();
-            }
-            if (STATE.activeTab === 'deals') {
-                loadUserDeals();
-            } else if (STATE.activeTab === 'profile') {
-                loadMySellerListings();
-            }
-        });
-    });
 }
 
 function updateUserUI() {
@@ -332,11 +272,19 @@ function updateUserUI() {
     const mobileMyAccountLabel = document.getElementById('mobile-my-account-label');
     const dropdownMyAccountLabel = document.getElementById('dropdown-my-account-label');
     const topSignOutBtn = document.getElementById('top-signout-btn');
+    const dropName = document.getElementById('dropdown-user-name');
+    const dropBal = document.getElementById('dropdown-user-balance');
+    const profileName = document.getElementById('profile-tab-name');
+    const profilePhone = document.getElementById('profile-tab-phone');
 
     if (!STATE.currentUser) {
         if (authBtnLabel) authBtnLabel.textContent = 'Sign In / Register';
-        if (topWallet) topWallet.textContent = 'Rs. 0';
-        if (topBal) topBal.textContent = 'Rs. 0';
+        if (topWallet) topWallet.textContent = '';
+        if (topBal) topBal.textContent = '';
+        if (dropName) dropName.textContent = 'Account';
+        if (dropBal) dropBal.textContent = 'Rs. 0';
+        if (profileName) profileName.textContent = 'Your Account';
+        if (profilePhone) profilePhone.textContent = '';
         if (topWalletPill) topWalletPill.classList.add('hidden');
         if (headerMyAccountBtn) headerMyAccountBtn.classList.add('hidden');
         if (mobileMyAccountBtn) mobileMyAccountBtn.classList.add('hidden');
@@ -348,6 +296,8 @@ function updateUserUI() {
     }
 
     const userDisplayName = STATE.currentUser.full_name || 'My Account';
+    const realWalletBalance = parseFloat(STATE.currentUser.wallet_balance ?? 0);
+    const walletDisplayStr = `Rs. ${Number.isNaN(realWalletBalance) ? '0' : realWalletBalance.toFixed(0)}`;
 
     if (topWalletPill) topWalletPill.classList.remove('hidden');
     if (headerMyAccountBtn) headerMyAccountBtn.classList.remove('hidden');
@@ -364,24 +314,20 @@ function updateUserUI() {
     const balEl = document.getElementById('current-user-balance');
 
     if (nameEl) nameEl.textContent = STATE.currentUser.full_name;
-    if (balEl) balEl.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance).toFixed(0)}`;
-    if (topBal) topBal.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance).toFixed(0)}`;
-    if (topWallet) topWallet.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance || 100).toFixed(0)}`;
+    if (balEl) balEl.textContent = walletDisplayStr;
+    if (topBal) topBal.textContent = walletDisplayStr;
+    if (topWallet) topWallet.textContent = walletDisplayStr;
 
-    const profileName = document.getElementById('profile-tab-name');
-    const profilePhone = document.getElementById('profile-tab-phone');
     const profileCity = document.getElementById('profile-tab-city');
     const profileRating = document.getElementById('profile-tab-rating');
     const profileWallet = document.getElementById('profile-tab-wallet');
-    const dropName = document.getElementById('dropdown-user-name');
     const dropPhone = document.getElementById('dropdown-user-phone');
-    const dropBal = document.getElementById('dropdown-user-balance');
 
     if (profileName) profileName.textContent = STATE.currentUser.full_name;
-    if (profilePhone) profilePhone.textContent = STATE.currentUser.phone_number;
-    if (profileCity) profileCity.textContent = `${STATE.currentUser.city} (${STATE.currentUser.campus_or_area})`;
+    if (profilePhone) profilePhone.textContent = STATE.currentUser.phone_number || '';
+    if (profileCity) profileCity.textContent = `${STATE.currentUser.city} (${STATE.currentUser.campus_or_area || 'Campus'})`;
     if (profileRating) profileRating.textContent = `★ ${STATE.currentUser.rating} (${STATE.currentUser.total_reviews} reviews)`;
-    if (profileWallet) profileWallet.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance).toFixed(2)}`;
+    if (profileWallet) profileWallet.textContent = `Rs. ${(Number.isNaN(realWalletBalance) ? 0 : realWalletBalance).toFixed(2)}`;
     
     // Display user's actual name in header dropdown button
     if (authBtnLabel) {
@@ -393,7 +339,7 @@ function updateUserUI() {
         const subTitle = STATE.currentUser.role ? (STATE.currentUser.role.charAt(0).toUpperCase() + STATE.currentUser.role.slice(1) + ' • Verified') : 'Verified Account';
         dropPhone.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 text-[9px] mr-1"></i><span>${subTitle}</span>`;
     }
-    if (dropBal) dropBal.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance || 100).toFixed(0)}`;
+    if (dropBal) dropBal.textContent = walletDisplayStr;
 
     updateReaderHeaderUI();
     loadMySellerListings();
@@ -687,13 +633,21 @@ function switchTab(tabId) {
 }
 window.switchTab = switchTab;
 
+function slugifyBookTitle(text) {
+    return String(text || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, '')
+        .trim()
+        .replace(/[\s_-]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'book';
+}
+
 // Dedicated Reusable Book Card Component
-// Dedicated Reusable Minimalist Book Card Component (Requirement 5)
 function createBookCardHtml(item, options = {}) {
     const isFree = Boolean(item.is_free || parseFloat(item.price) === 0);
     const displayImg = item.display_image || item.photo_url || (item.book && item.book.cover_image) || 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400';
     const title = item.book ? item.book.title : (item.title || 'Untitled Book');
-    const isbn = item.book ? item.book.isbn : (item.isbn || '');
+    const detailUrl = item.detail_url || `/book/${item.id}/${slugifyBookTitle(title)}/`;
     const city = item.city || 'Pakistan';
     const condition = item.condition || 'Good';
     const priceNum = parseFloat(item.price || 0);
@@ -748,66 +702,76 @@ function createBookCardHtml(item, options = {}) {
                         ` : ''}
                     </div>
 
-                    <!-- Book Title -->
-                    <h3 class="font-extrabold text-slate-900 text-sm leading-snug line-clamp-2 hover:text-blue-700 cursor-pointer transition-colors"
-                        title="${title}"
-                        onclick="openUnlockModal(${item.id})">
-                        ${title}
+                    <!-- Book Title (Crawlable SEO Link) -->
+                    <h3 class="font-extrabold text-slate-900 text-sm leading-snug line-clamp-2 hover:text-blue-700 transition-colors"
+                        title="${title}">
+                        <a href="${detailUrl}" class="hover:text-blue-700 hover:underline block">${title}</a>
                     </h3>
                 </div>
             </div>
 
-            <!-- Price & Action Buttons -->
-            <div class="p-4 pt-0 mt-auto flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                <div>
-                    ${isFree ? `
-                        <span class="inline-block text-xs font-black uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
-                            Free
-                        </span>
-                    ` : `
-                        <div class="flex items-baseline gap-1">
-                            <span class="text-base font-black text-blue-900">Rs. ${priceNum.toFixed(0)}</span>
-                        </div>
-                    `}
+            <!-- Price, Action Buttons & Copyright Report -->
+            <div class="px-4 pb-3 pt-3 mt-auto border-t border-slate-100 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        ${isFree ? `
+                            <span class="inline-block text-xs font-black uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                                Free
+                            </span>
+                        ` : `
+                            <div class="flex items-baseline gap-1">
+                                <span class="text-base font-black text-blue-900">Rs. ${priceNum.toFixed(0)}</span>
+                            </div>
+                        `}
+                    </div>
+
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        ${isOwner && !isSold ? `
+                            <button onclick="event.stopPropagation(); markListingAsSoldAction(${item.id})" 
+                                    class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-all shadow-xs hover:shadow flex items-center gap-1 active:scale-95 cursor-pointer" 
+                                    title="Mark this book as Sold">
+                                <i class="fa-solid fa-check text-[10px]"></i>
+                                <span>✓ Mark as Sold</span>
+                            </button>
+                        ` : ''}
+
+                        ${isSold ? `
+                            <span class="px-3 py-1 bg-slate-100 text-slate-600 font-bold rounded-xl text-xs border border-slate-200">
+                                SOLD
+                            </span>
+                        ` : (Boolean(item.has_pdf) ? `
+                            <a href="${item.pdf_url || `/api/listings/${item.id}/download-pdf/`}" download 
+                               onclick="event.stopPropagation()"
+                               title="Download Soft Copy (PDF)"
+                               class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-900 border border-blue-200 hover:border-blue-300 font-extrabold rounded-xl text-xs transition-all shadow-xs flex items-center gap-1 active:scale-95">
+                                <i class="fa-solid fa-file-arrow-down text-blue-600 text-xs"></i>
+                                <span class="text-[11px]">Download PDF</span>
+                            </a>
+                            <button onclick="openUnlockModal(${item.id})" 
+                                    class="px-3 py-1.5 ${isFree ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'} text-white font-bold rounded-xl text-xs transition-colors shadow-xs hover:shadow flex items-center gap-1 active:scale-95 cursor-pointer">
+                                <span>${isFree ? 'Claim' : 'View Details'}</span>
+                            </button>
+                        ` : (isFree ? `
+                            <button onclick="openUnlockModal(${item.id})" 
+                                    class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs hover:shadow flex items-center gap-1 active:scale-95 cursor-pointer">
+                                <span>Free Physical Copy (Claim)</span>
+                            </button>
+                        ` : `
+                            <button onclick="openUnlockModal(${item.id})" 
+                                    class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs hover:shadow flex items-center gap-1.5 active:scale-95 cursor-pointer">
+                                <span>View Details</span>
+                            </button>
+                        `))}
+                    </div>
                 </div>
-
-                <div class="flex items-center gap-1.5 shrink-0">
-                    ${isOwner && !isSold ? `
-                        <button onclick="event.stopPropagation(); markListingAsSoldAction(${item.id})" 
-                                class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-all shadow-xs hover:shadow flex items-center gap-1 active:scale-95 cursor-pointer" 
-                                title="Mark this book as Sold">
-                            <i class="fa-solid fa-check text-[10px]"></i>
-                            <span>✓ Mark as Sold</span>
-                        </button>
-                    ` : ''}
-
-                    ${isSold ? `
-                        <span class="px-3 py-1 bg-slate-100 text-slate-600 font-bold rounded-xl text-xs border border-slate-200">
-                            SOLD
-                        </span>
-                    ` : (Boolean(item.has_pdf) ? `
-                        <a href="${item.pdf_url || `/api/listings/${item.id}/download-pdf/`}" download 
-                           onclick="event.stopPropagation()"
-                           title="Download Soft Copy (PDF)"
-                           class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-900 border border-blue-200 hover:border-blue-300 font-extrabold rounded-xl text-xs transition-all shadow-xs flex items-center gap-1 active:scale-95">
-                            <i class="fa-solid fa-file-arrow-down text-blue-600 text-xs"></i>
-                            <span class="text-[11px]">Download PDF</span>
-                        </a>
-                        <button onclick="openUnlockModal(${item.id})" 
-                                class="px-3 py-1.5 ${isFree ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'} text-white font-bold rounded-xl text-xs transition-colors shadow-xs hover:shadow flex items-center gap-1 active:scale-95 cursor-pointer">
-                            <span>${isFree ? 'Claim' : 'View Details'}</span>
-                        </button>
-                    ` : (isFree ? `
-                        <button onclick="openUnlockModal(${item.id})" 
-                                class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs hover:shadow flex items-center gap-1 active:scale-95 cursor-pointer">
-                            <span>Free Physical Copy (Claim)</span>
-                        </button>
-                    ` : `
-                        <button onclick="openUnlockModal(${item.id})" 
-                                class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs hover:shadow flex items-center gap-1.5 active:scale-95 cursor-pointer">
-                            <span>View Details</span>
-                        </button>
-                    `))}
+                <div class="flex items-center justify-between pt-1 border-t border-slate-50">
+                    <a href="${detailUrl}" class="text-[10px] font-bold text-blue-700 hover:underline">Book Page →</a>
+                    <button type="button" onclick="event.stopPropagation(); openReportModal(${item.id}, 'copyright_piracy')"
+                            class="text-[10px] font-semibold text-slate-400 hover:text-rose-600 flex items-center gap-1 transition-colors cursor-pointer"
+                            title="Report Copyright or Piracy">
+                        <i class="fa-solid fa-flag text-[9px]"></i>
+                        <span>Report Copyright / Piracy</span>
+                    </button>
                 </div>
             </div>
         </div>
@@ -818,7 +782,7 @@ function createBookCardHtml(item, options = {}) {
 function renderShelves(listings) {
     if (!listings || !listings.length) return;
 
-    // 1. Free Donated Books (Rs. 0 / is_free)
+    // 1. Free Donated Books & Study PDFs (Rs. 0 / is_free)
     const freeContainer = document.getElementById('free-books-container');
     const freeSection = document.getElementById('free-books-section');
     if (freeContainer) {
@@ -834,96 +798,21 @@ function renderShelves(listings) {
     // 2. Punjab Textbooks (Class 1 to FSc)
     renderPtbShelf(listings, CURRENT_PTB_FILTER);
 
-    // 3. Kids & Story Books
-    const kidsContainer = document.getElementById('kids-books-container');
-    const kidsSection = document.getElementById('kids-books-section');
-    if (kidsContainer) {
-        // Specifically prioritize and display genuine kids story books (Age 5–12)
-        const priorityKidsTitles = [
-            'sheikh chilli',
-            'taleem-o-tarbiyat',
-            'chalawa',
-            'alif laila',
-            'aesop',
-            'jungle book',
-            'cinderella'
-        ];
-
-        const rawKidsItems = listings.filter(item => {
-            const cat = item.book?.category || '';
-            const age = item.target_age_group || item.book?.target_age_group || '';
-            const title = (item.book?.title || '').toLowerCase();
-            const subj = (item.book?.subject || '').toLowerCase();
-
-            // Explicitly exclude history books (avoid "history" matching "story")
-            if (cat === 'History' || title.includes('history') || title.includes('tareekh') || subj.includes('history') || title.includes('balochistan')) {
-                return false;
-            }
-            // Exclude school curriculum textbooks and non-kids genres
-            if (cat.includes('Textbook') || cat.includes('Matric') || cat.includes('FSc') || cat.includes('Accounting') || cat.includes('Engineering') || cat.includes('Medical') || title.includes('textbook') || title.includes('punjab board') || title.includes('class ')) {
-                return false;
-            }
-            if (age === 'general' || age === 'adult') {
-                return false;
-            }
-
-            // Must match authentic kids storybooks
-            const isMatch = cat === 'Story Books' || 
-                            title.includes('sheikh chilli') || 
-                            title.includes('taleem-o-tarbiyat') || 
-                            title.includes('chalawa') || 
-                            title.includes('alif laila') || 
-                            title.includes('aesop') || 
-                            title.includes('jungle book') || 
-                            title.includes('cinderella') || 
-                            title.includes('fairy tales') || 
-                            title.includes('fables') || 
-                            (title.includes('kahani') && !title.includes('history')) || 
-                            (title.includes('story') && !title.includes('history')) || 
-                            title.includes('bachon');
-
-            return isMatch;
-        });
-
-        // Deduplicate distinct titles/ISBNs to showcase the 7 authentic stories in priority order
-        const seenIsbns = new Set();
-        const kidsItems = [];
-
-        for (const pk of priorityKidsTitles) {
-            for (const item of rawKidsItems) {
-                const isbn = item.book?.isbn;
-                const title = (item.book?.title || '').toLowerCase();
-                if (title.includes(pk) && isbn && !seenIsbns.has(isbn)) {
-                    kidsItems.append ? kidsItems.push(item) : kidsItems.push(item);
-                    seenIsbns.add(isbn);
-                    break;
-                }
-            }
-        }
-
-        for (const item of rawKidsItems) {
-            const isbn = item.book?.isbn;
-            if (isbn && !seenIsbns.has(isbn)) {
-                kidsItems.push(item);
-                seenIsbns.add(isbn);
-            }
-        }
-
-        if (kidsItems.length > 0) {
-            kidsContainer.innerHTML = kidsItems.slice(0, 8).map(item => createBookCardHtml(item)).join('');
-            if (kidsSection) kidsSection.classList.remove('hidden');
-        } else {
-            if (kidsSection) kidsSection.classList.add('hidden');
-        }
-    }
-
-    // 4. Fiction & Novels
-    const novelsContainer = document.getElementById('fiction-novels-container');
-    const novelsSection = document.getElementById('fiction-novels-section');
+    // 3. Novels & Literature (Merged Story Books, Fiction, Novels, Urdu Literature & History)
+    const novelsContainer = document.getElementById('novels-literature-container');
+    const novelsSection = document.getElementById('novels-literature-section');
     if (novelsContainer) {
         const novelItems = listings.filter(item => {
             const cat = item.book?.category || '';
-            return cat === 'Fiction' || cat === 'Novels' || cat === 'Urdu Literature & Novels';
+            const title = (item.book?.title || '').toLowerCase();
+            const subj = (item.book?.subject || '').toLowerCase();
+            if (cat === 'Medical & MBBS / BDS' || cat === 'Medical & MBBS' || cat === 'Punjab Textbooks (Primary to FSc)') {
+                return false;
+            }
+            return [
+                'Novels & Literature', 'Story Books', 'Fiction', 'Novels',
+                'Urdu Literature & Novels', 'General Fiction & Non-Fiction', 'History'
+            ].includes(cat) || subj.includes('history') || title.includes('novel') || title.includes('history') || title.includes('tareekh') || title.includes('story') || title.includes('alif laila');
         });
         if (novelItems.length > 0) {
             novelsContainer.innerHTML = novelItems.slice(0, 8).map(item => createBookCardHtml(item)).join('');
@@ -933,41 +822,27 @@ function renderShelves(listings) {
         }
     }
 
-    // 5. History & Literature
-    const historyContainer = document.getElementById('history-literature-container') || document.getElementById('history-books-grid');
-    const historySection = document.getElementById('history-books-section') || document.getElementById('history-literature-section');
-    if (historyContainer) {
-        const histItems = listings.filter(item => {
+    // 4. Engineering & IT Textbooks
+    const engContainer = document.getElementById('engineering-books-container');
+    const engSection = document.getElementById('engineering-books-section');
+    if (engContainer) {
+        const engItems = listings.filter(item => {
             const cat = item.book?.category || '';
             const title = (item.book?.title || '').toLowerCase();
             const subj = (item.book?.subject || '').toLowerCase();
-
-            // Exclude sciences, maths, engineering, and general textbooks
-            if (title.includes('physics') || title.includes('chemistry') || title.includes('mathematics') || title.includes('biology') || title.includes('computer')) {
-                return false;
-            }
-            if (cat === 'Story Books' || cat === 'Fiction' || cat === 'Novels' || cat === 'Medical & MBBS / BDS') {
-                return false;
-            }
-
-            return cat === 'History' || subj.includes('history') || title.includes('history') || title.includes('tareekh') || title.includes('iqbal') || title.includes('balochistan') || title.includes('mehrgarh');
-        }).sort((a, b) => {
-            // Prioritize Balochistan history & key historical works
-            const titleA = (a.book?.title || '').toLowerCase();
-            const titleB = (b.book?.title || '').toLowerCase();
-            if (titleA.includes('balochistan') && !titleB.includes('balochistan')) return -1;
-            if (!titleA.includes('balochistan') && titleB.includes('balochistan')) return 1;
-            return 0;
+            return ['Engineering & IT', 'Software Engineering', 'Computer Science & IT', 'Electrical & Mechanical Eng.'].includes(cat) ||
+                   title.includes('software') || title.includes('algorithm') || title.includes('operating system') ||
+                   title.includes('clean code') || title.includes('computer') || subj.includes('engineering') || subj.includes('computer');
         });
-        if (histItems.length > 0) {
-            historyContainer.innerHTML = histItems.slice(0, 8).map(item => createBookCardHtml(item)).join('');
-            if (historySection) historySection.classList.remove('hidden');
+        if (engItems.length > 0) {
+            engContainer.innerHTML = engItems.slice(0, 8).map(item => createBookCardHtml(item)).join('');
+            if (engSection) engSection.classList.remove('hidden');
         } else {
-            if (historySection) historySection.classList.add('hidden');
+            if (engSection) engSection.classList.add('hidden');
         }
     }
 
-    // 6. Medical & MBBS Textbooks
+    // 5. Medical & MBBS Textbooks
     const medicalContainer = document.getElementById('medical-books-grid') || document.getElementById('medical-books-container');
     const medicalSection = document.getElementById('medical-books-section');
     if (medicalContainer) {
@@ -976,7 +851,7 @@ function renderShelves(listings) {
             const title = (item.book?.title || item.title || '').toLowerCase();
             const subj = (item.book?.subject || item.subject || '').toLowerCase();
             const desc = (item.description || item.book?.description || '').toLowerCase();
-            return cat === 'Medical & MBBS / BDS' || cat.includes('Medical') || cat.includes('MBBS') || cat.includes('BDS') ||
+            return cat === 'Medical & MBBS' || cat === 'Medical & MBBS / BDS' || cat.includes('Medical') || cat.includes('MBBS') || cat.includes('BDS') ||
                    title.includes('physiology') || title.includes('anatomy') || title.includes('pathology') || 
                    title.includes('biochemistry') || title.includes('mdcat') || title.includes('mbbs') || 
                    title.includes('guyton') || title.includes('snell') || title.includes('robbins') || 
@@ -1079,7 +954,9 @@ function renderPtbShelf(listings, filterClass = 'all') {
 
 function filterShelfSection(shelfKey) {
     const searchSection = document.getElementById('search-results-section');
-    if (searchSection) searchSection.classList.add('hidden');
+    const searchGrid = document.getElementById('search-results-grid');
+    const searchTitle = document.getElementById('search-results-title');
+    const searchSubtitle = document.getElementById('search-results-subtitle');
     const searchInput = document.getElementById('search-input');
     if (searchInput && searchInput.value) {
         searchInput.value = '';
@@ -1098,30 +975,111 @@ function filterShelfSection(shelfKey) {
         activePill.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
     }
 
-    const sections = {
-        all: document.querySelectorAll('.shelf-section'),
-        ai: document.getElementById('ai-recommendations-section'),
-        free: document.getElementById('free-books-section'),
-        ptb: document.getElementById('ptb-textbooks-section'),
-        kids: document.getElementById('kids-books-section'),
-        novels: document.getElementById('fiction-novels-section'),
-        history: document.getElementById('history-books-section') || document.getElementById('history-literature-section'),
-        medical: document.getElementById('medical-books-section')
-    };
+    const allShelfSections = document.querySelectorAll('.shelf-section');
 
     if (shelfKey === 'all') {
-        sections.all.forEach(sec => {
+        if (searchSection) searchSection.classList.add('hidden');
+        allShelfSections.forEach(sec => {
             sec.classList.remove('hidden');
             sec.style.removeProperty('display');
         });
-    } else {
-        sections.all.forEach(sec => sec.classList.add('hidden'));
-        const target = sections[shelfKey];
-        if (target) {
-            target.classList.remove('hidden');
-            target.style.removeProperty('display');
-            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+    }
+
+    const source = (STATE.allListings && STATE.allListings.length) ? STATE.allListings : (STATE.listings || []);
+    const categoryMeta = {
+        punjab_board: {
+            label: 'Punjab Board',
+            fn: (item) => {
+                const cat = item.book?.category || '';
+                const board = (item.book?.education_board || '').toLowerCase();
+                const title = (item.book?.title || '').toLowerCase();
+                return cat === 'Punjab Board' || cat === 'Punjab Textbooks (Primary to FSc)' || board.includes('punjab') || title.includes('punjab') || title.includes('ptb');
+            }
+        },
+        federal_board: {
+            label: 'Federal Board',
+            fn: (item) => {
+                const cat = item.book?.category || '';
+                const board = (item.book?.education_board || '').toLowerCase();
+                const title = (item.book?.title || '').toLowerCase();
+                return cat === 'Federal Board' || board.includes('federal') || title.includes('federal') || title.includes('fbise');
+            }
+        },
+        sindh_kpk: {
+            label: 'Sindh & KPK',
+            fn: (item) => {
+                const cat = item.book?.category || '';
+                const board = (item.book?.education_board || '').toLowerCase();
+                const city = (item.city || '').toLowerCase();
+                return cat === 'Sindh & KPK' || board.includes('sindh') || board.includes('kpk') || ['karachi', 'hyderabad', 'sukkur', 'peshawar', 'abbottabad'].includes(city);
+            }
+        },
+        medical: {
+            label: 'Medical & MBBS',
+            fn: (item) => {
+                const cat = (item.book?.category || '').toLowerCase();
+                const title = (item.book?.title || '').toLowerCase();
+                const subj = (item.book?.subject || '').toLowerCase();
+                return cat.includes('medical') || cat.includes('mbbs') || title.includes('mbbs') || title.includes('mdcat') || title.includes('anatomy') || title.includes('physiology') || title.includes('pathology') || subj.includes('medical');
+            }
+        },
+        engineering_it: {
+            label: 'Engineering & IT',
+            fn: (item) => {
+                const cat = item.book?.category || '';
+                const title = (item.book?.title || '').toLowerCase();
+                const subj = (item.book?.subject || '').toLowerCase();
+                return ['Engineering & IT', 'Software Engineering', 'Computer Science & IT', 'Electrical & Mechanical Eng.'].includes(cat) ||
+                       title.includes('software') || title.includes('algorithm') || title.includes('operating system') || title.includes('clean code') || title.includes('computer') || subj.includes('engineering') || subj.includes('computer');
+            }
+        },
+        novels_literature: {
+            label: 'Novels & Literature',
+            fn: (item) => {
+                const cat = item.book?.category || '';
+                const title = (item.book?.title || '').toLowerCase();
+                const subj = (item.book?.subject || '').toLowerCase();
+                return ['Novels & Literature', 'Story Books', 'Fiction', 'Novels', 'Urdu Literature & Novels', 'General Fiction & Non-Fiction', 'History'].includes(cat) ||
+                       subj.includes('history') || title.includes('novel') || title.includes('history') || title.includes('tareekh') || title.includes('story');
+            }
+        },
+        free_pdfs: {
+            label: 'Free Study PDFs',
+            fn: (item) => Boolean(item.is_free || parseFloat(item.price) === 0 || item.has_pdf || (item.book?.category === 'Free Study PDFs'))
         }
+    };
+
+    const meta = categoryMeta[shelfKey];
+    if (!meta) {
+        filterShelfSection('all');
+        return;
+    }
+
+    const matched = source.filter(meta.fn);
+    allShelfSections.forEach(sec => sec.classList.add('hidden'));
+
+    if (searchSection && searchGrid) {
+        if (searchTitle) {
+            searchTitle.innerHTML = `<i class="fa-solid fa-layer-group text-blue-600"></i> <span>${meta.label} (${matched.length} ${matched.length === 1 ? 'book' : 'books'})</span>`;
+        }
+        if (searchSubtitle) {
+            searchSubtitle.textContent = `Showing verified listings in ${meta.label}`;
+        }
+        if (matched.length > 0) {
+            searchGrid.innerHTML = matched.map(item => createBookCardHtml(item)).join('');
+        } else {
+            searchGrid.innerHTML = `
+                <div class="col-span-full p-8 text-center bg-white rounded-2xl border border-dashed border-slate-300">
+                    <p class="text-sm font-bold text-slate-700 mb-2">No books currently listed under ${meta.label}.</p>
+                    <button type="button" onclick="filterShelfSection('all')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer">
+                        Show All Books
+                    </button>
+                </div>
+            `;
+        }
+        searchSection.classList.remove('hidden');
+        searchSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 }
 
@@ -1273,10 +1231,12 @@ function renderAds() {
         `;
     }
 
-    // Horizontal Ad Slot 1 (Middle - Between PTB Textbooks & Kids Books)
+    // Horizontal Ad Slot 1 (Middle - Shown only if active ad exists)
+    const middleWrapper = document.getElementById('ad-slot-middle');
     const middleContainer = document.getElementById('ad-slot-middle-content');
     const middleAd = STATE.ads && STATE.ads.find(a => a.ad_type === 'banner_middle' || a.ad_type === 'banner_top');
-    if (middleContainer && middleAd) {
+    if (middleWrapper && middleContainer && middleAd) {
+        middleWrapper.classList.remove('hidden');
         middleContainer.innerHTML = `
             <div class="w-full flex flex-col sm:flex-row items-center justify-between gap-3 p-1">
                 <div class="flex items-center gap-3 text-left">
@@ -1291,12 +1251,16 @@ function renderAds() {
                 </button>
             </div>
         `;
+    } else if (middleWrapper) {
+        middleWrapper.classList.add('hidden');
     }
 
-    // Horizontal Ad Slot 2 (Footer - Below Medical Textbooks Shelf)
+    // Horizontal Ad Slot 2 (Footer - Shown only if active ad exists)
+    const footerWrapper = document.getElementById('ad-slot-footer');
     const footerContainer = document.getElementById('ad-slot-footer-content');
     const footerAd = STATE.ads && STATE.ads.find(a => a.ad_type === 'banner_footer' || a.ad_type === 'banner_bottom');
-    if (footerContainer && footerAd) {
+    if (footerWrapper && footerContainer && footerAd) {
+        footerWrapper.classList.remove('hidden');
         footerContainer.innerHTML = `
             <div class="w-full flex flex-col sm:flex-row items-center justify-between gap-3 p-1">
                 <div class="flex items-center gap-3 text-left">
@@ -1311,6 +1275,8 @@ function renderAds() {
                 </button>
             </div>
         `;
+    } else if (footerWrapper) {
+        footerWrapper.classList.add('hidden');
     }
 }
 
@@ -1908,22 +1874,11 @@ async function toggleTorch() {
 }
 window.toggleTorch = toggleTorch;
 
-// Sample Books Quick Click Handler
-function quickScanSampleBook(isbn) {
-    if (!isbn) return;
-    const input = document.getElementById('manual-isbn-input');
-    if (input) input.value = isbn;
-    const status = document.getElementById('scanner-status');
-    if (status) {
-        status.innerHTML = `<span class="text-blue-700 font-bold"><i class="fa-solid fa-bolt"></i> Sample Book Selected (${isbn})</span>`;
-    }
-    scanIsbnQuery(isbn);
-}
-window.quickScanSampleBook = quickScanSampleBook;
-
 function quickCompareBook(isbn) {
     switchTab('scan');
-    quickScanSampleBook(isbn);
+    const input = document.getElementById('manual-isbn-input');
+    if (input) input.value = isbn;
+    scanIsbnQuery(isbn);
 }
 window.quickCompareBook = quickCompareBook;
 
@@ -2402,7 +2357,7 @@ function selectPaymentMethod(method) {
         <div class="space-y-2.5">
             <div class="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-[11px] text-blue-900">
                 <span class="font-bold block text-blue-950">📌 Payment Instructions (Rs. 50):</span>
-                <span>Send Rs. 50 via ${providerName} to Bookzy Escrow (<strong>03017654321</strong>) using Challan Ref <strong>${STATE.currentChallanId || 'BZ-0000'}</strong>.</span>
+                <span>Send Rs. 50 via ${providerName} as a Refundable Contact Security Deposit to Bookzy AI (<strong>03017654321</strong>) using Challan Ref <strong>${STATE.currentChallanId || 'BZ-0000'}</strong>.</span>
             </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Sender Mobile Number (11 Digits) *</label>
@@ -2510,8 +2465,10 @@ async function submitPaymentUnlock() {
     }
 
     try {
-        if (!STATE.authToken && STATE.currentUser.id) {
-            await syncUserAuthToken(STATE.currentUser.id);
+        if (!STATE.authToken) {
+            closeUnlockModal();
+            openAuthModal('login');
+            return;
         }
 
         const tidInput = document.getElementById('pay-tid-input');
@@ -2540,18 +2497,14 @@ async function submitPaymentUnlock() {
 
         let data = await res.json();
 
-        // Self-Healing auth token retry
         if (!res.ok && (res.status === 401 || res.status === 403) && (data?.detail === "Invalid token." || data?.error === "Invalid token.")) {
-            console.warn("Invalid token detected. Purging stale token and re-syncing...");
             localStorage.removeItem('bookloop_token');
             STATE.authToken = null;
-            await syncUserAuthToken(STATE.currentUser.id);
-            res = await fetch('/api/unlocks/request/', {
-                method: 'POST',
-                headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-                body: JSON.stringify(payload)
-            });
-            data = await res.json();
+            STATE.currentUser = null;
+            updateUserUI();
+            closeUnlockModal();
+            openAuthModal('login', 'Your session expired. Please sign in again to unlock seller contact.');
+            return;
         }
 
         if (btn) {
@@ -2585,21 +2538,18 @@ async function submitPaymentUnlock() {
 
             // If wallet was deducted, update wallet balance locally
             if (method === 'wallet') {
-                const curBal = parseFloat(STATE.currentUser.wallet_balance || 100);
+                const curBal = parseFloat(STATE.currentUser.wallet_balance ?? 0);
                 STATE.currentUser.wallet_balance = Math.max(0, curBal - 50);
             }
 
             showUnlockedContactResult(data);
 
-            // Background refresh profiles & UI
+            // Background refresh authenticated user profile from database
             try {
-                const userRes = await fetch('/api/auth/profiles/');
+                const userRes = await fetch('/api/auth/me/', { headers: getAuthHeaders() });
                 if (userRes.ok) {
-                    STATE.allUsers = await userRes.json();
-                    const updated = STATE.allUsers.find(u => u.id === STATE.currentUser.id);
-                    if (updated) {
-                        STATE.currentUser = updated;
-                    }
+                    STATE.currentUser = await userRes.json();
+                    localStorage.setItem('bookzy_user', JSON.stringify(STATE.currentUser));
                 }
             } catch (e) {
                 console.warn("Background user refresh notice:", e);
@@ -2882,7 +2832,7 @@ async function loadWalletHistoryData() {
     if (!container || !STATE.currentUser) return;
 
     if (balDisplay) {
-        balDisplay.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance || 100).toFixed(0)}`;
+        balDisplay.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance ?? 0).toFixed(0)}`;
     }
 
     container.innerHTML = `
@@ -3168,9 +3118,11 @@ async function cancelDealRefundPrompt(unlockId) {
         const data = await res.json();
         showToast(data.message || "Deal cancelled. Refund processed to your wallet.");
         loadUserDeals();
-        const usersRes = await fetch('/api/auth/profiles/');
-        STATE.allUsers = await usersRes.json();
-        STATE.currentUser = STATE.allUsers.find(u => u.id === STATE.currentUser.id);
+        const meRes = await fetch('/api/auth/me/', { headers: getAuthHeaders() });
+        if (meRes.ok) {
+            STATE.currentUser = await meRes.json();
+            localStorage.setItem('bookzy_user', JSON.stringify(STATE.currentUser));
+        }
         updateUserUI();
     } catch (err) {
         alert("Error processing refund.");
@@ -3623,7 +3575,7 @@ async function handleAuthRegister(e) {
                 full_name: data.full_name || fullname,
                 phone_number: data.phone || cleanPhone,
                 city: data.city || city,
-                wallet_balance: data.wallet_balance || '100.00'
+                wallet_balance: data.wallet_balance ?? '0.00'
             };
             localStorage.setItem('bookzy_user', JSON.stringify(userObj));
             STATE.currentUser = userObj;
@@ -4800,6 +4752,22 @@ async function handleCreateListingSubmit(e) {
                     document.getElementById('sell-pdf-file')?.files?.[0] || 
                     document.getElementById('sell-pdf-file-input')?.files?.[0];
 
+    if (pdfFile) {
+        const copyrightCheckbox = document.getElementById('sell-pdf-copyright-confirm');
+        const copyrightLabel = document.getElementById('sell-pdf-copyright-label');
+        if (!copyrightCheckbox || !copyrightCheckbox.checked) {
+            if (copyrightLabel) {
+                copyrightLabel.classList.add('border-rose-500', 'bg-rose-50', 'ring-2', 'ring-rose-300');
+            }
+            if (copyrightCheckbox) copyrightCheckbox.focus();
+            alert("Copyright Confirmation Required: Please check the confirmation box confirming this PDF is your own notes, open-educational material, or non-copyrighted study guide (pirated textbooks are strictly prohibited).");
+            return;
+        }
+        if (copyrightLabel) {
+            copyrightLabel.classList.remove('border-rose-500', 'bg-rose-50', 'ring-2', 'ring-rose-300');
+        }
+    }
+
     // Intelligently auto-populate title from PDF filename if empty
     let titleVal = (document.getElementById('sell-title-input')?.value || '').trim();
     if (!titleVal && pdfFile) {
@@ -4846,6 +4814,7 @@ async function handleCreateListingSubmit(e) {
         formData.set('soft_copy_pdf', pdfFile, pdfFile.name || 'document.pdf');
         formData.set('pdf_file', pdfFile, pdfFile.name || 'document.pdf');
         formData.set('has_pdf_selected', '1');
+        formData.set('pdf_copyright_confirmed', 'true');
     }
 
     try {
@@ -4888,6 +4857,10 @@ async function handleCreateListingSubmit(e) {
             if (pdfInput1) pdfInput1.value = '';
             const pdfInput2 = document.getElementById('sell-pdf-file-input');
             if (pdfInput2) pdfInput2.value = '';
+            const copyrightCheckbox = document.getElementById('sell-pdf-copyright-confirm');
+            if (copyrightCheckbox) copyrightCheckbox.checked = false;
+            const copyrightLabel = document.getElementById('sell-pdf-copyright-label');
+            if (copyrightLabel) copyrightLabel.classList.remove('border-rose-500', 'bg-rose-50', 'ring-2', 'ring-rose-300');
             document.getElementById('sell-pdf-selected-badge')?.classList.add('hidden');
             document.getElementById('sell-book-form')?.reset();
 
@@ -5360,15 +5333,22 @@ function debounce(func, delay) {
 // ==========================================
 // REPORTS & COMPLAINTS (Safety & Trust)
 // ==========================================
-function openReportModal(listingId) {
+function openReportModal(listingId, defaultReportType = 'fraud_scam') {
     if (!STATE.currentUser) {
         openAuthModal('login');
         return;
     }
-    const listing = STATE.listings.find(l => l.id === listingId);
+    const listing = (STATE.allListings && STATE.allListings.find(l => l.id === listingId))
+                 || (STATE.listings && STATE.listings.find(l => l.id === listingId))
+                 || (STATE.aiRecommendations && STATE.aiRecommendations.find(l => l.id === listingId));
     if (!listing) return;
     document.getElementById('report-listing-id').value = listing.id;
-    document.getElementById('report-target-title').textContent = `Reporting: "${listing.book.title}" (Seller: ${listing.seller_name})`;
+    const typeSelect = document.getElementById('report-type-select');
+    if (typeSelect && defaultReportType) {
+        typeSelect.value = defaultReportType;
+    }
+    const titleStr = listing.book ? listing.book.title : (listing.title || 'Book Listing');
+    document.getElementById('report-target-title').textContent = `Reporting: "${titleStr}" (Seller: ${listing.seller_name})`;
     document.getElementById('report-description-text').value = '';
     document.getElementById('report-issue-modal').classList.remove('hidden');
 }
@@ -5438,7 +5418,7 @@ async function loadAiRecommendations() {
     try {
         const userId = STATE.currentUser ? STATE.currentUser.id : '';
         const profile = STATE.readerProfile || {
-            name: STATE.currentUser ? STATE.currentUser.full_name : 'Ayesha',
+            name: STATE.currentUser ? STATE.currentUser.full_name : 'You',
             age_group: 'teens',
             city: STATE.currentUser ? STATE.currentUser.city : 'Lahore',
             interests: ['free_only', 'ptb_textbooks']
@@ -5525,7 +5505,9 @@ function updateAiPriceAdvisor() {
 
     // Category retail benchmarks in PKR
     const benchmarks = {
+        'Medical & MBBS': 3200,
         'Medical & MBBS / BDS': 3200,
+        'Engineering & IT': 2100,
         'Software Engineering': 2200,
         'Computer Science & IT': 2000,
         'Electrical & Mechanical Eng.': 1800,
@@ -5533,15 +5515,14 @@ function updateAiPriceAdvisor() {
         'Law & Judiciary': 1600,
         'Business, Commerce & BBA': 1400,
         'CSS & Competitive Exams': 1200,
+        'Punjab Board': 350,
+        'Federal Board': 400,
+        'Sindh & KPK': 380,
         'Punjab Textbooks (Primary to FSc)': 350,
-        'Story Books': 400,
-        'Fiction': 650,
-        'Novels': 600,
-        'History': 750,
+        'Novels & Literature': 650,
+        'Free Study PDFs': 0,
         'FSc / Matric / O & A Level': 550,
-        'Urdu Literature & Novels': 650,
-        'Islamic Studies': 700,
-        'General Fiction & Non-Fiction': 800
+        'Islamic Studies': 700
     };
 
     let baseRetail = 1500;
@@ -5628,7 +5609,7 @@ function initReaderProfile() {
         updateReaderHeaderUI();
     } else {
         STATE.readerProfile = {
-            name: 'Ayesha',
+            name: 'You',
             age_group: 'teens',
             city: 'Lahore',
             interests: ['free_only', 'ptb_textbooks']
@@ -5638,7 +5619,7 @@ function initReaderProfile() {
 }
 
 function updateReaderHeaderUI() {
-    const profile = STATE.readerProfile || { name: 'Ayesha', age_group: 'teens', city: 'Lahore' };
+    const profile = STATE.readerProfile || { name: 'Reader', age_group: 'teens', city: 'Lahore' };
     const ageLabel = AGE_GROUP_LABELS[profile.age_group] || 'Student (13–19)';
 
     const topName = document.getElementById('top-user-display-name');
@@ -5651,28 +5632,23 @@ function updateReaderHeaderUI() {
     if (topAge) topAge.textContent = ageLabel;
     if (mobileAge) mobileAge.textContent = ageLabel;
     if (topCity) topCity.textContent = profile.city || (STATE.currentUser ? STATE.currentUser.city : 'Lahore');
-    if (topWallet) {
-        if (STATE.currentUser) {
-            topWallet.textContent = `Rs. ${parseFloat(STATE.currentUser.wallet_balance || 0).toFixed(0)}`;
-        } else {
-            topWallet.textContent = 'Rs. 0';
-        }
+    if (topWallet && STATE.currentUser) {
+        const val = parseFloat(STATE.currentUser.wallet_balance ?? 0);
+        topWallet.textContent = `Rs. ${Number.isNaN(val) ? '0' : val.toFixed(0)}`;
     }
 }
 
 function switchOnboardTab(tabName) {
     const tabReader = document.getElementById('onboard-tab-reader');
     const tabExisting = document.getElementById('onboard-tab-existing');
-    const tabAdmin = document.getElementById('onboard-tab-admin');
     const viewReader = document.getElementById('onboard-view-reader');
     const viewExisting = document.getElementById('onboard-view-existing');
-    const viewAdmin = document.getElementById('onboard-view-admin');
 
-    [tabReader, tabExisting, tabAdmin].forEach(t => {
+    [tabReader, tabExisting].forEach(t => {
         if (!t) return;
         t.className = 'flex-1 py-1.5 px-2 rounded-lg text-slate-600 hover:text-slate-900 text-center transition-all';
     });
-    [viewReader, viewExisting, viewAdmin].forEach(v => {
+    [viewReader, viewExisting].forEach(v => {
         if (!v) return;
         v.classList.add('hidden');
     });
@@ -5680,9 +5656,6 @@ function switchOnboardTab(tabName) {
     if (tabName === 'existing') {
         if (tabExisting) tabExisting.className = 'flex-1 py-1.5 px-2 rounded-lg bg-white text-blue-700 shadow-xs text-center transition-all font-bold';
         if (viewExisting) viewExisting.classList.remove('hidden');
-    } else if (tabName === 'admin') {
-        if (tabAdmin) tabAdmin.className = 'flex-1 py-1.5 px-2 rounded-lg bg-white text-slate-900 shadow-xs text-center transition-all font-bold';
-        if (viewAdmin) viewAdmin.classList.remove('hidden');
     } else {
         if (tabReader) tabReader.className = 'flex-1 py-1.5 px-2 rounded-lg bg-white text-blue-700 shadow-xs text-center transition-all font-bold';
         if (viewReader) viewReader.classList.remove('hidden');
@@ -5708,7 +5681,7 @@ function openReaderOnboardingModal(options = {}) {
     switchOnboardTab('reader');
 
     const profile = STATE.readerProfile || {
-        name: STATE.currentUser ? STATE.currentUser.full_name : 'Ayesha',
+        name: STATE.currentUser ? STATE.currentUser.full_name : 'Reader',
         age_group: 'teens',
         city: STATE.currentUser ? STATE.currentUser.city : 'Lahore',
         interests: ['free_only', 'ptb_textbooks']
@@ -5811,21 +5784,6 @@ async function handleReaderOnboardingSubmit(e) {
     localStorage.setItem('bb_reader_profile', JSON.stringify(profile));
     localStorage.setItem('bb_reader_onboarded_dismissed', 'true');
 
-    // Auto-link matching user profile if phone matches
-    if (phoneOrEmail && STATE.allUsers && STATE.allUsers.length) {
-        const cleanPhone = phoneOrEmail.replace(/\D/g, '');
-        const matched = STATE.allUsers.find(u => 
-            (cleanPhone && u.phone_number && u.phone_number.includes(cleanPhone)) ||
-            (u.username && u.username.toLowerCase() === phoneOrEmail.toLowerCase())
-        );
-        if (matched) {
-            STATE.currentUser = matched;
-            localStorage.setItem('bb_user_id', matched.id);
-            await syncUserAuthToken(matched.id);
-            updateUserUI();
-        }
-    }
-
     updateReaderHeaderUI();
 
     // Sync preferences to backend if user profile exists
@@ -5912,50 +5870,6 @@ async function handleOnboardExistingLogin(e) {
     }
 }
 
-async function handleOnboardAdminLogin(e) {
-    e.preventDefault();
-    const ident = document.getElementById('onboard-admin-ident')?.value.trim();
-    const pass = document.getElementById('onboard-admin-pass')?.value;
-    const errBanner = document.getElementById('onboard-admin-err');
-    if (errBanner) errBanner.classList.add('hidden');
-
-    try {
-        const csrfToken = getCookie('csrftoken');
-        const headers = { 'Content-Type': 'application/json' };
-        if (csrfToken) headers['X-CSRFToken'] = csrfToken;
-
-        const res = await fetch('/api/auth/login/', {
-            method: 'POST',
-            credentials: 'include',
-            headers: headers,
-            body: JSON.stringify({ phone_or_username: ident, password: pass })
-        });
-        const data = await res.json();
-        if (res.ok && data.is_staff) {
-            sessionStorage.setItem('bookzy_session_active', 'true');
-            localStorage.setItem('bookloop_token', data.token);
-            localStorage.setItem('bookbazaar_admin_token', data.token);
-            localStorage.setItem('bb_user_id', data.profile.id);
-            window.location.href = '/admin-panel/';
-        } else if (res.ok && !data.is_staff) {
-            if (errBanner) {
-                errBanner.textContent = "Access denied. This account does not have staff or administrator privileges.";
-                errBanner.classList.remove('hidden');
-            }
-        } else {
-            if (errBanner) {
-                errBanner.textContent = data.error || "Invalid administrator credentials.";
-                errBanner.classList.remove('hidden');
-            }
-        }
-    } catch (err) {
-        if (errBanner) {
-            errBanner.textContent = "Connection error. Please try again.";
-            errBanner.classList.remove('hidden');
-        }
-    }
-}
-
 function skipReaderOnboarding() {
     closeReaderOnboardingModal();
 }
@@ -5972,8 +5886,8 @@ const COMPLIANCE_CONTENT = {
                 <div class="p-3 bg-blue-50/70 border border-blue-200/60 rounded-2xl flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shrink-0">BZ</div>
                     <div>
-                        <h4 class="font-extrabold text-slate-900 text-sm">Pakistan's Student-First Book Exchange</h4>
-                        <p class="text-[11px] text-slate-600">Empowering 50,000+ students to exchange, buy, sell, and donate textbooks affordably.</p>
+                        <h4 class="font-extrabold text-slate-900 text-sm">Verified Student Marketplace</h4>
+                        <p class="text-[11px] text-slate-600">Built for Pakistani School, College &amp; University Students — Start with 2 Free Contact Unlocks.</p>
                     </div>
                 </div>
                 <div>
@@ -5996,7 +5910,7 @@ const COMPLIANCE_CONTENT = {
                     <h4 class="font-extrabold text-slate-900 text-xs flex items-center gap-1.5 mb-1">
                         <i class="fa-solid fa-user-shield text-indigo-600"></i> Data Protection & Privacy Commitment
                     </h4>
-                    <p class="text-[11px] text-slate-600">We respect and protect student privacy. Your personal information is encrypted and never sold to third parties.</p>
+                    <p class="text-[11px] text-slate-600">We respect and protect student privacy in our Verified Student Marketplace. Your personal contact details are never sold to third parties.</p>
                 </div>
                 <div>
                     <h5 class="font-extrabold text-slate-800 text-xs mb-1">Phone Number & Contact Privacy</h5>

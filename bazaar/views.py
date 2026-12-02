@@ -82,19 +82,46 @@ logger = logging.getLogger('bazaar')
 
 
 def index_view(request):
-    """Main Web Application for BookBazaar"""
+    """Main Web Application for Bookzy AI"""
     ensure_demo_listings()
     plat_settings = PlatformSetting.get_settings()
-    users = UserProfile.objects.filter(is_blocked=False)
-    categories = [c[0] for c in Book.CATEGORY_CHOICES]
-    cities = [c[0] for c in UserProfile.CITIES]
+    categories = [
+        'Punjab Board',
+        'Federal Board',
+        'Sindh & KPK',
+        'Medical & MBBS',
+        'Engineering & IT',
+        'Novels & Literature',
+        'Free Study PDFs',
+        'University / Higher Ed',
+        'Business, Commerce & BBA',
+        'CSS & Competitive Exams',
+        'Islamic Studies',
+        'Law & Judiciary',
+    ]
+    cities = [
+        'Islamabad',
+        'Lahore',
+        'Karachi',
+        'Rawalpindi',
+        'Faisalabad',
+        'Multan',
+        'Peshawar',
+        'Quetta',
+        'Bahawalpur',
+        'Sialkot',
+        'Gujranwala',
+        'Sargodha',
+        'Sukkur',
+        'Abbottabad',
+        'Gilgit',
+    ]
     conditions = [c[0] for c in Listing.CONDITION_CHOICES]
     boards = [b[0] for b in Book.BOARD_CHOICES]
     classes = [k[0] for k in Book.CLASS_CHOICES]
     
     context = {
         'settings': plat_settings,
-        'users': users,
         'categories': categories,
         'cities': cities,
         'conditions': conditions,
@@ -102,6 +129,167 @@ def index_view(request):
         'classes': classes,
     }
     return render(request, 'bazaar/index.html', context)
+
+
+def _listing_has_pdf(listing):
+    """Returns True when a listing has an uploaded or seeded PDF file."""
+    from bazaar.serializers import SEEDED_FREE_ISBNS
+    isbn = listing.book.isbn if listing.book else ''
+    title = (listing.book.title if listing.book else '').lower()
+    has_file = bool(listing.pdf_file and str(listing.pdf_file).strip())
+    has_bin = bool(listing.pdf_binary and len(listing.pdf_binary) > 0)
+    is_seeded = bool(isbn and (isbn in SEEDED_FREE_ISBNS or isbn.startswith('978-969-90000')))
+    is_study_doc = bool(listing.is_free and (bool(listing.pdf_filename) or any(k in title for k in ['mcq', 'guide', 'notes', 'pdf', 'handbook'])))
+    return bool(has_bin or has_file or is_seeded or is_study_doc)
+
+
+def book_detail_redirect_view(request, listing_id):
+    """Redirect /book/<id>/ to canonical SEO URL /book/<id>/<slug>/."""
+    listing = get_object_or_404(Listing.objects.select_related('book'), id=listing_id)
+    expected_slug = slugify(listing.book.title) or f"book-{listing.id}"
+    return redirect(f"/book/{listing.id}/{expected_slug}/", permanent=True)
+
+
+def book_detail_view(request, listing_id, slug):
+    """SEO-friendly server-side rendered detail page for each book listing."""
+    listing = get_object_or_404(Listing.objects.select_related('book', 'seller'), id=listing_id)
+    book = listing.book
+    seller = listing.seller
+    expected_slug = slugify(book.title) or f"book-{listing.id}"
+    if slug != expected_slug:
+        return redirect(f"/book/{listing.id}/{expected_slug}/", permanent=True)
+
+    Listing.objects.filter(id=listing.id).update(views_count=F('views_count') + 1)
+
+    is_free = bool(listing.is_free or listing.price == Decimal('0.00'))
+    has_pdf = _listing_has_pdf(listing)
+    pdf_url = f"/api/listings/{listing.id}/download-pdf/" if has_pdf else None
+
+    is_owner = False
+    is_unlocked = False
+    if request.user.is_authenticated:
+        if request.user.is_staff or (seller.user and seller.user == request.user):
+            is_owner = True
+            is_unlocked = True
+        else:
+            profile = getattr(request.user, 'profile', None)
+            if profile and ContactUnlock.objects.filter(listing=listing, buyer=profile).exists():
+                is_unlocked = True
+
+    raw_phone = seller.phone_number or ''
+    masked_phone = f"{raw_phone[:4]}-*******" if len(raw_phone) >= 4 else "03XX-*******"
+    visible_phone = raw_phone if is_unlocked else masked_phone
+    clean_phone = raw_phone.lstrip('0') if raw_phone else ''
+    whatsapp_link = (
+        f"https://wa.me/92{clean_phone}?text=Assalam-o-Alaikum%20{urllib.parse.quote(seller.full_name)},%20I%20am%20interested%20in%20your%20book%20'{urllib.parse.quote(book.title)}'%20on%20Bookzy%20AI%20for%20Rs.%20{listing.price}."
+        if is_unlocked and clean_phone else ''
+    )
+
+    canonical_url = f"https://bookzyai.pk/book/{listing.id}/{expected_slug}/"
+    price_label = "Free (Rs. 0)" if is_free else f"Rs. {int(listing.price)}"
+    meta_description = (
+        f"{book.title} by {book.author} ({listing.condition}) available in {listing.city} for {price_label} on Bookzy AI. "
+        f"ISBN: {book.isbn}. Verified Student Marketplace with 2 Free Contact Unlocks."
+    )[:160]
+
+    cover_image = listing.display_image_url or 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400'
+    related_listings = (
+        Listing.objects.filter(status='active')
+        .filter(Q(book=book) | Q(book__category=book.category))
+        .exclude(id=listing.id)
+        .select_related('book', 'seller')[:4]
+    )
+    related_items = [
+        {
+            'id': item.id,
+            'title': item.book.title,
+            'author': item.book.author,
+            'city': item.city,
+            'condition': item.condition,
+            'price': item.price,
+            'is_free': bool(item.is_free or item.price == Decimal('0.00')),
+            'cover_image': item.display_image_url or 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400',
+            'detail_url': f"/book/{item.id}/{slugify(item.book.title) or f'book-{item.id}'}/",
+        }
+        for item in related_listings
+    ]
+
+    context = {
+        'listing': listing,
+        'book': book,
+        'seller': seller,
+        'is_free': is_free,
+        'has_pdf': has_pdf,
+        'pdf_url': pdf_url,
+        'is_owner': is_owner,
+        'is_unlocked': is_unlocked,
+        'visible_phone': visible_phone,
+        'whatsapp_link': whatsapp_link,
+        'cover_image': cover_image,
+        'canonical_url': canonical_url,
+        'meta_description': meta_description,
+        'related_items': related_items,
+    }
+    return render(request, 'bazaar/book_detail.html', context)
+
+
+def sitemap_xml_view(request):
+    """Generate dynamic XML sitemap for Google Search Console indexing."""
+    from xml.sax.saxutils import escape
+    base_url = "https://bookzyai.pk"
+
+    static_pages = [
+        ('/', 'daily', '1.0'),
+        ('/about/', 'monthly', '0.6'),
+        ('/privacy-policy/', 'monthly', '0.5'),
+        ('/terms/', 'monthly', '0.5'),
+        ('/refund-policy/', 'monthly', '0.5'),
+        ('/contact/', 'monthly', '0.5'),
+    ]
+
+    url_entries = []
+    for path, freq, prio in static_pages:
+        url_entries.append(
+            f"  <url>\n"
+            f"    <loc>{escape(base_url + path)}</loc>\n"
+            f"    <changefreq>{freq}</changefreq>\n"
+            f"    <priority>{prio}</priority>\n"
+            f"  </url>"
+        )
+
+    active_listings = Listing.objects.filter(status='active').select_related('book').order_by('-updated_at')
+    for item in active_listings:
+        slug = slugify(item.book.title) or f"book-{item.id}"
+        loc = f"{base_url}/book/{item.id}/{slug}/"
+        lastmod = item.updated_at.strftime('%Y-%m-%d') if item.updated_at else timezone.now().strftime('%Y-%m-%d')
+        url_entries.append(
+            f"  <url>\n"
+            f"    <loc>{escape(loc)}</loc>\n"
+            f"    <lastmod>{lastmod}</lastmod>\n"
+            f"    <changefreq>weekly</changefreq>\n"
+            f"    <priority>0.8</priority>\n"
+            f"  </url>"
+        )
+
+    xml_body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(url_entries) +
+        '\n</urlset>\n'
+    )
+    return HttpResponse(xml_body, content_type='application/xml')
+
+
+def robots_txt_view(request):
+    """Serve robots.txt pointing crawlers to sitemap.xml and protecting admin/API routes."""
+    content = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /admin-panel/\n"
+        "Disallow: /api/\n\n"
+        "Sitemap: https://bookzyai.pk/sitemap.xml\n"
+    )
+    return HttpResponse(content, content_type='text/plain')
 
 
 # ==========================================
@@ -693,7 +881,7 @@ def login_with_otp(request):
         profile = UserProfile.objects.create(
             user=user,
             phone_number=phone_clean,
-            full_name=name or f"Student User ({phone_clean[-4:]})",
+            full_name=name or f"Bookzy Member ({phone_clean[-4:]})",
             city=city,
             campus_or_area='Main Campus',
             user_type='student',
@@ -918,15 +1106,46 @@ def get_listings(request):
     if q:
         listings = filter_listings_by_search(listings, q)
 
-    if category and category != 'All':
-        listings = listings.filter(book__category=category)
+    if category and category not in ('All', 'All Books', 'All Categories'):
+        if category == 'Novels & Literature':
+            listings = listings.filter(
+                book__category__in=[
+                    'Novels & Literature', 'Story Books', 'Fiction', 'Novels',
+                    'Urdu Literature & Novels', 'General Fiction & Non-Fiction', 'History'
+                ]
+            )
+        elif category == 'Medical & MBBS':
+            listings = listings.filter(book__category__in=['Medical & MBBS', 'Medical & MBBS / BDS', 'Medical'])
+        elif category == 'Engineering & IT':
+            listings = listings.filter(
+                book__category__in=[
+                    'Engineering & IT', 'Software Engineering', 'Computer Science & IT',
+                    'Electrical & Mechanical Eng.'
+                ]
+            )
+        elif category == 'Punjab Board':
+            listings = listings.filter(
+                Q(book__education_board='Punjab Board') |
+                Q(book__category__in=['Punjab Board', 'Punjab Textbooks (Primary to FSc)'])
+            )
+        elif category == 'Federal Board':
+            listings = listings.filter(
+                Q(book__education_board='Federal Board') | Q(book__category='Federal Board')
+            )
+        elif category == 'Sindh & KPK':
+            listings = listings.filter(
+                Q(book__education_board__in=['Sindh Board', 'KPK Board']) | Q(book__category='Sindh & KPK')
+            )
+        elif category == 'Free Study PDFs':
+            listings = listings.filter(
+                Q(is_free=True) | Q(price=Decimal('0.00')) | Q(book__category='Free Study PDFs') |
+                (Q(pdf_binary__isnull=False) & ~Q(pdf_binary=b'')) | ~Q(pdf_file='')
+            )
+        else:
+            listings = listings.filter(book__category=category)
 
     if city and city != 'All' and city != 'all':
-        if city in ['Balochistan', 'Balochistan (All Cities)']:
-            baloch_cities = ['Quetta', 'Gwadar', 'Turbat', 'Khuzdar', 'Sibi', 'Zhob', 'Balochistan', 'Balochistan (All Cities)']
-            listings = listings.filter(city__in=baloch_cities)
-        else:
-            listings = listings.filter(city__iexact=city)
+        listings = listings.filter(city__iexact=city)
 
     if condition and condition != 'All':
         listings = listings.filter(condition=condition)
@@ -1114,6 +1333,19 @@ def create_listing(request):
         return Response({
             'error': 'PDF file was not received by server. Please re-select the PDF and try again.'
         }, status=status.HTTP_400_BAD_REQUEST)
+
+    # Mandatory Copyright & Piracy Safeguard for PDF Uploads
+    if uploaded_pdf or has_pdf_selected == '1':
+        raw_copyright = str(
+            data.get('pdf_copyright_confirmed') or
+            request.POST.get('pdf_copyright_confirmed') or
+            data.get('copyright_confirmed') or
+            ''
+        ).strip().lower()
+        if raw_copyright not in ['true', '1', 'yes', 'on']:
+            return Response({
+                'error': 'You must confirm the copyright declaration checkbox before uploading a PDF file (pirated textbooks are strictly prohibited).'
+            }, status=status.HTTP_400_BAD_REQUEST)
 
     # Soft Copy PDF validation & binary extraction (Optional — up to 25MB)
     pdf_binary = None
@@ -3296,6 +3528,20 @@ def submit_report_api(request):
         status='pending'
     )
 
+    try:
+        title_label = 'Copyright / Piracy Report' if report_type == 'copyright_piracy' else 'New Safety Report'
+        target_label = listing.book.title if (listing and listing.book) else (reported_user.full_name if reported_user else 'Listing')
+        AdminNotification.objects.create(
+            notification_type='SYSTEM_ALERT',
+            title=title_label,
+            message=f"🚩 Report #{report.id} ({report.get_report_type_display()}) on '{target_label}' by {reporter.full_name}: {description[:140]}",
+            user=reporter,
+            seller=reported_user,
+            listing=listing
+        )
+    except Exception as notif_err:
+        logger.warning(f"Failed to create admin notification for report #{report.id}: {notif_err}")
+
     logger.info(f"New report #{report.id} submitted by {reporter.full_name} on {reported_user.full_name if reported_user else 'Listing'}")
     return Response({
         'message': 'Report submitted successfully. Our safety team will review it.',
@@ -3815,14 +4061,23 @@ def get_recommendations(request):
                 score += 25.0
                 is_age_matched = True
                 insights.append("Matches Fiction interest")
-            elif 'novel' in intr and ('novel' in full_text or 'peer-e-kamil' in full_text or 'jannat' in full_text or 'raja gidh' in full_text):
+            elif 'novel' in intr or 'literature' in intr:
+                if any(k in full_text for k in ['novel', 'fiction', 'story', 'literature', 'history', 'tareekh', 'iqbal', 'shahab', 'peer-e-kamil', 'jannat', 'raja gidh']):
+                    score += 25.0
+                    is_age_matched = True
+                    insights.append("Matches Novels & Literature interest")
+            elif 'medical' in intr and any(k in full_text for k in ['medical', 'mbbs', 'bds', 'mdcat', 'anatomy', 'physiology', 'pathology']):
                 score += 25.0
                 is_age_matched = True
-                insights.append("Matches Novels interest")
+                insights.append("Matches Medical & MBBS interest")
+            elif ('engineering' in intr or 'it' in intr) and any(k in full_text for k in ['software', 'computer', 'engineering', 'algorithm', 'clean code', 'operating system']):
+                score += 25.0
+                is_age_matched = True
+                insights.append("Matches Engineering & IT interest")
             elif 'history' in intr and ('history' in full_text or 'tareekh' in full_text or 'balochistan' in full_text or 'mehrgarh' in full_text or 'iqbal' in full_text or 'shahab' in full_text):
                 score += 25.0
                 is_age_matched = True
-                insights.append("Matches History & Literature interest")
+                insights.append("Matches Novels & Literature interest")
 
         if is_age_matched:
             badges.append("✨ 98% AI Match")
@@ -3831,7 +4086,7 @@ def get_recommendations(request):
         # PRIORITY #3: Location & Sale Boost
         # -------------------------------------------------------------
         # Location / City Proximity
-        balochistan_cities = ['quetta', 'gwadar', 'turbat', 'khuzdar', 'sibi', 'zhob', 'balochistan', 'balochistan (all cities)']
+        balochistan_cities = ['quetta', 'gwadar', 'turbat', 'khuzdar', 'sibi', 'zhob']
         is_same_city = user_city and item.city.lower() == user_city.lower()
         is_balochistan_match = user_city and (user_city.lower() in balochistan_cities) and (item.city.lower() in balochistan_cities)
         

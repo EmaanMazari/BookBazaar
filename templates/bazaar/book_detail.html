@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ book.title }} — Used Book in {{ listing.city }} | Bookzy AI</title>
+    <meta name="description" content="{{ meta_description }}">
+    <link rel="canonical" href="{{ canonical_url }}">
+
+    <!-- Open Graph Meta Tags -->
+    <meta property="og:title" content="{{ book.title }} — Bookzy AI">
+    <meta property="og:description" content="{{ meta_description }}">
+    <meta property="og:image" content="{{ cover_image }}">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta property="og:type" content="book">
+    <meta property="og:site_name" content="Bookzy AI">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ book.title }} — Bookzy AI">
+    <meta name="twitter:description" content="{{ meta_description }}">
+    <meta name="twitter:image" content="{{ cover_image }}">
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Book",
+      "name": "{{ book.title|escapejs }}",
+      "author": {
+        "@type": "Person",
+        "name": "{{ book.author|escapejs }}"
+      },
+      "isbn": "{{ book.isbn|escapejs }}",
+      "image": "{{ cover_image|escapejs }}",
+      "url": "{{ canonical_url|escapejs }}",
+      "offers": {
+        "@type": "Offer",
+        "priceCurrency": "PKR",
+        "price": "{% if is_free %}0{% else %}{{ listing.price|floatformat:0 }}{% endif %}",
+        "itemCondition": "https://schema.org/UsedCondition",
+        "availability": "{% if listing.status == 'active' %}https://schema.org/InStock{% else %}https://schema.org/OutOfStock{% endif %}",
+        "areaServed": "{{ listing.city|escapejs }}, Pakistan"
+      }
+    }
+    </script>
+
+    <!-- PWA & Icons -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1d4ed8">
+    <link rel="icon" type="image/png" sizes="192x192" href="/static/img/icons/icon-192x192.png">
+
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    </style>
+</head>
+<body class="bg-[#F8FAFC] text-[#0F172A] min-h-screen flex flex-col antialiased selection:bg-blue-600 selection:text-white">
+
+    <!-- Top Header -->
+    <header class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white border-b border-blue-900/50 sticky top-0 z-50 shadow-md">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <a href="/" class="flex items-center gap-2.5 hover:opacity-95 transition-opacity">
+                <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center font-extrabold text-white shadow-sm ring-2 ring-blue-400/30 text-sm">BZ</div>
+                <div>
+                    <span class="font-extrabold text-base tracking-tight text-white block leading-tight">Bookzy AI</span>
+                    <span class="text-[10px] text-blue-200 hidden sm:block">Verified Student Marketplace</span>
+                </div>
+            </a>
+
+            <div class="flex items-center gap-2.5">
+                <a href="/" class="px-3.5 py-2 bg-white/10 hover:bg-white text-white hover:text-blue-900 border border-white/20 rounded-xl font-bold text-xs transition-all flex items-center gap-1.5">
+                    <i class="fa-solid fa-arrow-left text-xs"></i>
+                    <span>Browse All Books</span>
+                </a>
+                <button id="detail-auth-btn" onclick="openDetailAuthModal()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold text-xs transition-all flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-user text-xs"></i>
+                    <span id="detail-auth-label">Sign In / Register</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Breadcrumb -->
+    <nav class="bg-white border-b border-slate-200 py-3">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 flex items-center gap-2 text-xs text-slate-500 overflow-x-auto whitespace-nowrap">
+            <a href="/" class="hover:text-blue-700 font-semibold"><i class="fa-solid fa-house mr-1"></i>Home</a>
+            <span>/</span>
+            <span class="text-slate-600 font-medium">{{ book.category }}</span>
+            <span>/</span>
+            <span class="text-blue-700 font-bold truncate">{{ book.title }}</span>
+        </div>
+    </nav>
+
+    <!-- Main Book Detail Section -->
+    <main class="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-8">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+
+                <!-- Book Cover -->
+                <div class="md:col-span-4">
+                    <div class="relative aspect-[3/4] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shadow-md">
+                        <img src="{{ cover_image }}" alt="{{ book.title }}" class="w-full h-full object-cover"
+                             onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400'">
+                        {% if is_free %}
+                            <span class="absolute top-3 right-3 bg-emerald-600 text-white text-xs font-black px-3 py-1 rounded-full shadow-md">Free Donation</span>
+                        {% elif listing.status == 'sold' %}
+                            <span class="absolute top-3 left-3 bg-slate-900/90 text-white text-xs font-black px-3 py-1 rounded-full shadow-md">SOLD</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Book Information & Actions -->
+                <div class="md:col-span-8 space-y-5">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2 mb-2">
+                            <span class="px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-full text-[11px] font-bold">{{ book.category }}</span>
+                            {% if book.education_board %}
+                                <span class="px-2.5 py-1 bg-slate-100 text-slate-700 border border-slate-200 rounded-full text-[11px] font-semibold">{{ book.education_board }}</span>
+                            {% endif %}
+                            <span class="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full text-[11px] font-bold">First 2 Contact Unlocks Free</span>
+                        </div>
+                        <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-snug">{{ book.title }}</h1>
+                        <p class="text-sm text-slate-600 mt-1.5">By <strong class="text-slate-900">{{ book.author }}</strong></p>
+                    </div>
+
+                    <!-- Price Box -->
+                    <div class="p-4 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-800 block">Listing Price</span>
+                            {% if is_free %}
+                                <span class="text-2xl font-black text-emerald-700">Free (Rs. 0)</span>
+                            {% else %}
+                                <span class="text-2xl font-black text-blue-950">Rs. {{ listing.price|floatformat:0 }}</span>
+                                {% if listing.savings_percentage > 0 %}
+                                    <span class="ml-2 text-xs font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200">Save {{ listing.savings_percentage }}%</span>
+                                {% endif %}
+                            {% endif %}
+                        </div>
+                        <div class="text-right text-xs text-slate-600">
+                            <div><i class="fa-solid fa-location-dot text-blue-600 mr-1"></i><strong>{{ listing.city }}</strong></div>
+                            {% if listing.pickup_location %}
+                                <div class="text-[11px] text-slate-500 mt-0.5">{{ listing.pickup_location }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Metadata Grid -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                            <span class="text-[10px] font-bold uppercase text-slate-400 block">ISBN</span>
+                            <span class="font-mono font-bold text-slate-800 break-all">{{ book.isbn }}</span>
+                        </div>
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                            <span class="text-[10px] font-bold uppercase text-slate-400 block">Condition</span>
+                            <span class="font-bold text-slate-800">{{ listing.condition }}</span>
+                        </div>
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                            <span class="text-[10px] font-bold uppercase text-slate-400 block">City</span>
+                            <span class="font-bold text-slate-800">{{ listing.city }}</span>
+                        </div>
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                            <span class="text-[10px] font-bold uppercase text-slate-400 block">Seller Rating</span>
+                            <span class="font-bold text-amber-600">★ {{ seller.rating }} ({{ seller.total_reviews }})</span>
+                        </div>
+                    </div>
+
+                    {% if listing.description or book.description %}
+                    <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                        <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">Book Details & Condition Notes</h2>
+                        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">{{ listing.description|default:book.description }}</p>
+                    </div>
+                    {% endif %}
+
+                    <!-- Seller Contact Box -->
+                    <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Listed By</span>
+                            <div class="font-extrabold text-sm text-slate-900">{{ seller.full_name }}</div>
+                            <div class="text-xs font-mono text-slate-600 mt-0.5" id="detail-seller-phone">{{ visible_phone }}</div>
+                        </div>
+                        <div class="text-[11px] text-slate-500 max-w-xs">
+                            <i class="fa-solid fa-shield-halved text-blue-600 mr-1"></i>
+                            Verified Student Marketplace — Start with 2 Free Contact Unlocks, then a Rs. 50 Refundable Contact Security Deposit.
+                        </div>
+                    </div>
+
+                    <!-- Primary CTAs -->
+                    <div class="flex flex-wrap items-center gap-3 pt-1">
+                        {% if listing.status == 'sold' %}
+                            <span class="px-5 py-3 bg-slate-200 text-slate-700 font-extrabold rounded-xl text-xs sm:text-sm">
+                                This book has been marked as SOLD
+                            </span>
+                        {% elif is_unlocked and whatsapp_link %}
+                            <a href="tel:{{ visible_phone }}" class="px-5 py-3 bg-blue-700 hover:bg-blue-800 text-white font-extrabold rounded-xl text-xs sm:text-sm shadow-md flex items-center gap-2">
+                                <i class="fa-solid fa-phone"></i> Call {{ visible_phone }}
+                            </a>
+                            <a href="{{ whatsapp_link }}" target="_blank" rel="noopener noreferrer" class="px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs sm:text-sm shadow-md flex items-center gap-2">
+                                <i class="fa-brands fa-whatsapp"></i> Chat on WhatsApp
+                            </a>
+                        {% else %}
+                            <button type="button" onclick="openDetailUnlockModal()" class="px-6 py-3 bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700 text-white font-extrabold rounded-xl text-xs sm:text-sm shadow-md flex items-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-lock-open"></i>
+                                <span>{% if is_free %}Unlock Contact / Claim Free{% else %}Unlock Seller Contact{% endif %}</span>
+                            </button>
+                        {% endif %}
+
+                        {% if has_pdf and pdf_url %}
+                            <a href="{{ pdf_url }}" download class="px-5 py-3 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-extrabold rounded-xl text-xs sm:text-sm flex items-center gap-2 transition-colors">
+                                <i class="fa-solid fa-file-arrow-down"></i>
+                                <span>Download PDF</span>
+                            </a>
+                        {% endif %}
+
+                        <button type="button" onclick="openDetailReportModal()" class="px-4 py-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer ml-auto">
+                            <i class="fa-solid fa-flag"></i>
+                            <span>Report Copyright / Piracy</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Related Listings -->
+        {% if related_items %}
+        <section class="mt-10">
+            <h2 class="text-base font-black text-slate-900 mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-books text-blue-600"></i> Similar & Related Books
+            </h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {% for item in related_items %}
+                <a href="{{ item.detail_url }}" class="bg-white rounded-2xl border border-slate-200 hover:border-blue-300 shadow-xs hover:shadow-md transition-all overflow-hidden flex flex-col">
+                    <div class="aspect-[3/4] bg-slate-100 overflow-hidden">
+                        <img src="{{ item.cover_image }}" alt="{{ item.title }}" class="w-full h-full object-cover" loading="lazy"
+                             onerror="this.src='https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400'">
+                    </div>
+                    <div class="p-4 flex-1 flex flex-col justify-between gap-2">
+                        <div>
+                            <div class="text-[11px] text-slate-500 font-semibold">{{ item.city }} • {{ item.condition }}</div>
+                            <h3 class="font-extrabold text-sm text-slate-900 mt-1 line-clamp-2">{{ item.title }}</h3>
+                        </div>
+                        <div class="text-sm font-black {% if item.is_free %}text-emerald-700{% else %}text-blue-900{% endif %}">
+                            {% if item.is_free %}Free{% else %}Rs. {{ item.price|floatformat:0 }}{% endif %}
+                        </div>
+                    </div>
+                </a>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-8 text-center text-xs text-slate-500 mt-12">
+        <div class="max-w-6xl mx-auto px-4 space-y-2">
+            <div class="flex flex-wrap items-center justify-center gap-4 font-semibold text-slate-600">
+                <a href="/about/" class="hover:text-blue-700">About Us</a>
+                <a href="/privacy-policy/" class="hover:text-blue-700">Privacy Policy</a>
+                <a href="/terms/" class="hover:text-blue-700">Terms & Conditions</a>
+                <a href="/refund-policy/" class="hover:text-blue-700">Refund Policy</a>
+                <a href="/contact/" class="hover:text-blue-700">Contact Us</a>
+            </div>
+            <p class="text-[11px] text-slate-400">© 2026 Bookzy AI — Verified Student Marketplace</p>
+        </div>
+    </footer>
+
+    <!-- Unlock Contact Modal (3-Way Verified Payment) -->
+    <div id="detail-unlock-modal" onclick="if(event.target===this) this.classList.add('hidden');" class="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl relative max-h-[92vh] overflow-y-auto border border-blue-100">
+            <button onclick="document.getElementById('detail-unlock-modal').classList.add('hidden')" class="absolute top-4 right-4 w-7 h-7 bg-slate-100 rounded-full flex items-center justify-center text-slate-600 text-xs">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <div id="detail-unlock-form-wrap">
+                <h3 class="font-extrabold text-slate-900 text-sm mb-1">Unlock Seller Contact</h3>
+                <p class="text-[11px] text-slate-500 mb-3">{{ book.title }}</p>
+
+                <div id="detail-trial-banner" class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 mb-3 text-[11px] text-emerald-900">
+                    Loading your unlock eligibility...
+                </div>
+
+                <div id="detail-unlock-error" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-2.5 mb-3 text-xs font-semibold"></div>
+
+                <div id="detail-payment-options" class="hidden space-y-3 mb-3 text-xs">
+                    <div class="p-2.5 bg-purple-50 border border-purple-200 rounded-xl">
+                        <label class="block text-[11px] font-bold text-purple-900 mb-1">Promo Coupon (Optional)</label>
+                        <div class="flex gap-1.5">
+                            <input type="text" id="detail-coupon-input" placeholder="BOOKZYFREE / IUB100 / FREE50" class="flex-1 px-2.5 py-1.5 border border-purple-200 rounded-lg uppercase font-mono text-xs bg-white">
+                            <button type="button" onclick="applyDetailCoupon()" class="px-3 py-1.5 bg-purple-700 text-white rounded-lg font-bold text-xs">Apply</button>
+                        </div>
+                        <div id="detail-coupon-status" class="hidden mt-1 text-[10px] font-bold text-emerald-700"></div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" onclick="selectDetailPayMethod('wallet')" data-dm="wallet" class="detail-pay-tab p-2 rounded-xl border border-slate-200 font-bold text-left">Refundable Wallet</button>
+                        <button type="button" onclick="selectDetailPayMethod('jazzcash')" data-dm="jazzcash" class="detail-pay-tab p-2 rounded-xl border border-blue-600 bg-blue-50 text-blue-800 font-bold text-left">JazzCash</button>
+                        <button type="button" onclick="selectDetailPayMethod('easypaisa')" data-dm="easypaisa" class="detail-pay-tab p-2 rounded-xl border border-slate-200 font-bold text-left">Easypaisa</button>
+                        <button type="button" onclick="selectDetailPayMethod('nayapay_sadapay')" data-dm="nayapay_sadapay" class="detail-pay-tab p-2 rounded-xl border border-slate-200 font-bold text-left">NayaPay / SadaPay</button>
+                    </div>
+
+                    <div id="detail-tid-fields" class="space-y-2">
+                        <input type="text" id="detail-sender-phone" placeholder="Sender Mobile (03XXXXXXXXX)" maxlength="11" class="w-full p-2 border border-slate-300 rounded-lg font-mono text-xs">
+                        <input type="text" id="detail-tid-input" placeholder="11-digit Transaction ID (TID)" maxlength="11" class="w-full p-2 border border-slate-300 rounded-lg font-mono text-xs">
+                    </div>
+                </div>
+
+                <button type="button" id="detail-unlock-submit" onclick="submitDetailUnlock()" class="w-full py-3 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-extrabold">
+                    Unlock Contact
+                </button>
+            </div>
+
+            <div id="detail-unlock-success" class="hidden space-y-3 text-center"></div>
+        </div>
+    </div>
+
+    <!-- Sign In / Register Modal -->
+    <div id="detail-auth-modal" onclick="if(event.target===this) this.classList.add('hidden');" class="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl relative border border-slate-100 text-xs">
+            <button onclick="document.getElementById('detail-auth-modal').classList.add('hidden')" class="absolute top-4 right-4 w-7 h-7 bg-slate-100 rounded-full flex items-center justify-center text-slate-600">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="flex border-b border-slate-200 mb-3 font-bold">
+                <button onclick="switchDetailAuthTab('login')" id="dauth-tab-login" class="flex-1 py-2 text-blue-700 border-b-2 border-blue-700">Sign In</button>
+                <button onclick="switchDetailAuthTab('register')" id="dauth-tab-register" class="flex-1 py-2 text-slate-400">Create Account</button>
+            </div>
+            <div id="dauth-err" class="hidden mb-2 p-2 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg font-semibold"></div>
+            <form id="dauth-login-form" onsubmit="submitDetailLogin(event)" class="space-y-2.5">
+                <input type="text" id="dlogin-ident" required placeholder="03001234567 or username" class="w-full p-2.5 border border-slate-300 rounded-lg">
+                <input type="password" id="dlogin-pass" required placeholder="Password" class="w-full p-2.5 border border-slate-300 rounded-lg">
+                <button type="submit" class="w-full py-2.5 bg-blue-700 text-white rounded-xl font-bold">Sign In</button>
+            </form>
+            <form id="dauth-reg-form" onsubmit="submitDetailRegister(event)" class="space-y-2.5 hidden">
+                <input type="text" id="dreg-name" required placeholder="Full Name" class="w-full p-2 border border-slate-300 rounded-lg">
+                <input type="text" id="dreg-phone" required placeholder="03001234567" class="w-full p-2 border border-slate-300 rounded-lg font-mono">
+                <input type="password" id="dreg-pass" required minlength="4" placeholder="Password (min 4 chars)" class="w-full p-2 border border-slate-300 rounded-lg">
+                <button type="submit" class="w-full py-2.5 bg-blue-600 text-white rounded-xl font-bold">Create Account</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Report Copyright / Piracy Modal -->
+    <div id="detail-report-modal" onclick="if(event.target===this) this.classList.add('hidden');" class="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl relative border border-slate-100 text-xs">
+            <button onclick="document.getElementById('detail-report-modal').classList.add('hidden')" class="absolute top-4 right-4 w-7 h-7 bg-slate-100 rounded-full flex items-center justify-center text-slate-600">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h3 class="font-extrabold text-rose-700 text-sm mb-2"><i class="fa-solid fa-flag mr-1"></i>Report Copyright / Piracy</h3>
+            <form onsubmit="submitDetailReport(event)" class="space-y-3">
+                <select id="dreport-type" class="w-full p-2 border border-slate-300 rounded-lg">
+                    <option value="copyright_piracy" selected>Pirated / Unauthorized Copy</option>
+                    <option value="fraud_scam">Fraud / Fake Listing</option>
+                    <option value="wrong_price">Misleading / Wrong Price</option>
+                    <option value="other">Other Violation</option>
+                </select>
+                <textarea id="dreport-desc" required rows="3" placeholder="Describe the copyright or listing violation..." class="w-full p-2 border border-slate-300 rounded-lg"></textarea>
+                <button type="submit" class="w-full py-2.5 bg-rose-700 text-white rounded-xl font-bold">Submit Report</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const DETAIL_LISTING_ID = {{ listing.id }};
+        let DETAIL_USER = null;
+        let DETAIL_COUPON = null;
+        let DETAIL_PAY_METHOD = 'jazzcash';
+        let DETAIL_IS_FREE_TRIAL = true;
+
+        function detailHeaders(extra = {}) {
+            const h = { ...extra };
+            const tok = localStorage.getItem('bookloop_token');
+            if (tok && tok !== 'null') h['Authorization'] = `Token ${tok}`;
+            return h;
+        }
+
+        async function refreshDetailAuth() {
+            const tok = localStorage.getItem('bookloop_token');
+            const label = document.getElementById('detail-auth-label');
+            if (!tok || tok === 'null') {
+                DETAIL_USER = null;
+                if (label) label.textContent = 'Sign In / Register';
+                return;
+            }
+            try {
+                const res = await fetch('/api/auth/me/', { headers: detailHeaders() });
+                if (res.ok) {
+                    DETAIL_USER = await res.json();
+                    if (label) label.textContent = DETAIL_USER.full_name || 'My Account';
+                } else {
+                    DETAIL_USER = null;
+                }
+            } catch (e) {}
+        }
+
+        function openDetailAuthModal() {
+            document.getElementById('detail-auth-modal').classList.remove('hidden');
+        }
+
+        function switchDetailAuthTab(mode) {
+            document.getElementById('dauth-login-form').classList.toggle('hidden', mode !== 'login');
+            document.getElementById('dauth-reg-form').classList.toggle('hidden', mode !== 'register');
+        }
+
+        async function submitDetailLogin(e) {
+            e.preventDefault();
+            const res = await fetch('/api/auth/login/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    phone_or_username: document.getElementById('dlogin-ident').value.trim(),
+                    password: document.getElementById('dlogin-pass').value
+                })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.token) {
+                localStorage.removeItem('bookzy_logged_out');
+                localStorage.setItem('bookloop_token', data.token);
+                if (data.profile) localStorage.setItem('bookzy_user', JSON.stringify(data.profile));
+                document.getElementById('detail-auth-modal').classList.add('hidden');
+                await refreshDetailAuth();
+            } else {
+                const err = document.getElementById('dauth-err');
+                err.textContent = data.error || 'Login failed.';
+                err.classList.remove('hidden');
+            }
+        }
+
+        async function submitDetailRegister(e) {
+            e.preventDefault();
+            const res = await fetch('/api/auth/register/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    full_name: document.getElementById('dreg-name').value.trim(),
+                    phone_number: document.getElementById('dreg-phone').value.trim(),
+                    password: document.getElementById('dreg-pass').value
+                })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.token) {
+                localStorage.removeItem('bookzy_logged_out');
+                localStorage.setItem('bookloop_token', data.token);
+                if (data.profile) localStorage.setItem('bookzy_user', JSON.stringify(data.profile));
+                document.getElementById('detail-auth-modal').classList.add('hidden');
+                await refreshDetailAuth();
+            } else {
+                const err = document.getElementById('dauth-err');
+                err.textContent = data.error || 'Registration failed.';
+                err.classList.remove('hidden');
+            }
+        }
+
+        async function openDetailUnlockModal() {
+            await refreshDetailAuth();
+            if (!DETAIL_USER) {
+                openDetailAuthModal();
+                return;
+            }
+            const remaining = DETAIL_USER.free_trial_remaining ?? 0;
+            DETAIL_IS_FREE_TRIAL = remaining > 0;
+            const banner = document.getElementById('detail-trial-banner');
+            const payOpts = document.getElementById('detail-payment-options');
+            const submitBtn = document.getElementById('detail-unlock-submit');
+            if (DETAIL_IS_FREE_TRIAL) {
+                banner.textContent = `Free Trial Unlock (${remaining} of 2 remaining) — Rs. 0`;
+                payOpts.classList.add('hidden');
+                submitBtn.textContent = 'Unlock Contact Free (Rs. 0)';
+            } else {
+                banner.textContent = 'Rs. 50 Refundable Contact Security Deposit (or apply a Promo Coupon)';
+                payOpts.classList.remove('hidden');
+                submitBtn.textContent = 'Pay Rs. 50 & Unlock Contact';
+            }
+            document.getElementById('detail-unlock-modal').classList.remove('hidden');
+        }
+
+        function applyDetailCoupon() {
+            const code = document.getElementById('detail-coupon-input').value.trim().toUpperCase();
+            const valid = ['BOOKZYFREE', 'IUB100', 'FREE50', 'STUDENTFREE', 'WELCOME50'];
+            const st = document.getElementById('detail-coupon-status');
+            if (valid.includes(code)) {
+                DETAIL_COUPON = code;
+                st.textContent = `Coupon ${code} applied (Rs. 0)!`;
+                st.classList.remove('hidden');
+                document.getElementById('detail-unlock-submit').textContent = `Unlock Contact Free (${code})`;
+            } else {
+                DETAIL_COUPON = null;
+                st.textContent = 'Invalid coupon code.';
+                st.classList.remove('hidden');
+            }
+        }
+
+        function selectDetailPayMethod(m) {
+            DETAIL_PAY_METHOD = m;
+            document.querySelectorAll('.detail-pay-tab').forEach(b => {
+                const active = b.getAttribute('data-dm') === m;
+                b.className = active
+                    ? 'detail-pay-tab p-2 rounded-xl border border-blue-600 bg-blue-50 text-blue-800 font-bold text-left'
+                    : 'detail-pay-tab p-2 rounded-xl border border-slate-200 font-bold text-left';
+            });
+            document.getElementById('detail-tid-fields').classList.toggle('hidden', m === 'wallet');
+        }
+
+        async function submitDetailUnlock() {
+            const errBox = document.getElementById('detail-unlock-error');
+            errBox.classList.add('hidden');
+            const method = DETAIL_COUPON ? 'coupon' : (DETAIL_IS_FREE_TRIAL ? 'free_trial' : DETAIL_PAY_METHOD);
+            const payload = {
+                listing_id: DETAIL_LISTING_ID,
+                coupon_code: DETAIL_COUPON || '',
+                payment_method: method,
+                account_number: document.getElementById('detail-sender-phone')?.value.trim() || '',
+                transaction_id: document.getElementById('detail-tid-input')?.value.trim() || ''
+            };
+            const res = await fetch('/api/unlocks/request/', {
+                method: 'POST',
+                headers: detailHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.seller_contact) {
+                const sc = data.seller_contact;
+                document.getElementById('detail-unlock-form-wrap').classList.add('hidden');
+                const succ = document.getElementById('detail-unlock-success');
+                succ.innerHTML = `
+                    <div class="w-12 h-12 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto text-xl"><i class="fa-solid fa-check"></i></div>
+                    <h4 class="font-extrabold text-slate-900 text-base">Contact Unlocked</h4>
+                    <p class="text-xs text-slate-600">${sc.full_name} — <strong class="font-mono text-blue-900">${sc.phone_number}</strong></p>
+                    <div class="grid grid-cols-2 gap-2 pt-2">
+                        <a href="tel:${sc.phone_number}" class="py-2.5 bg-blue-700 text-white rounded-xl text-xs font-bold">Call</a>
+                        <a href="${sc.whatsapp_link}" target="_blank" rel="noopener noreferrer" class="py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-bold">WhatsApp</a>
+                    </div>
+                `;
+                succ.classList.remove('hidden');
+                const phoneEl = document.getElementById('detail-seller-phone');
+                if (phoneEl) phoneEl.textContent = sc.phone_number;
+            } else {
+                errBox.textContent = data.error || 'Could not unlock contact.';
+                errBox.classList.remove('hidden');
+            }
+        }
+
+        async function openDetailReportModal() {
+            await refreshDetailAuth();
+            if (!DETAIL_USER) {
+                openDetailAuthModal();
+                return;
+            }
+            document.getElementById('detail-report-modal').classList.remove('hidden');
+        }
+
+        async function submitDetailReport(e) {
+            e.preventDefault();
+            const res = await fetch('/api/reports/submit/', {
+                method: 'POST',
+                headers: detailHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({
+                    listing_id: DETAIL_LISTING_ID,
+                    report_type: document.getElementById('dreport-type').value,
+                    description: document.getElementById('dreport-desc').value.trim()
+                })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+                alert(data.message || 'Report submitted to moderators.');
+                document.getElementById('detail-report-modal').classList.add('hidden');
+            } else {
+                alert(data.error || 'Failed to submit report.');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', refreshDetailAuth);
+    </script>
+</body>
+</html>

@@ -6,6 +6,12 @@ urlpatterns = [
     path('', views.index_view, name='index'),
     path('admin-panel/', views.admin_view, name='admin_panel'),
 
+    # SEO Book Detail Pages & Crawling
+    path('book/<int:listing_id>/<slug:slug>/', views.book_detail_view, name='book_detail'),
+    path('book/<int:listing_id>/', views.book_detail_redirect_view, name='book_detail_redirect'),
+    path('sitemap.xml', views.sitemap_xml_view, name='sitemap_xml'),
+    path('robots.txt', views.robots_txt_view, name='robots_txt'),
+
     # Public Compliance & Legal Pages (Google AdSense & Payment Gateways)
     path('about/', views.about_view, name='about'),
     path('privacy-policy/', views.privacy_policy_view, name='privacy_policy'),

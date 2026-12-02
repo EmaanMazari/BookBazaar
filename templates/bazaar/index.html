@@ -84,7 +84,7 @@
                                 <i class="fa-solid fa-user-graduate"></i>
                             </div>
                             <div class="flex-1 min-w-0">
-                                <div class="font-extrabold text-xs truncate" id="dropdown-user-name">Student User</div>
+                                <div class="font-extrabold text-xs truncate" id="dropdown-user-name">Account</div>
                                 <div class="text-[10px] text-blue-200 truncate flex items-center gap-1" id="dropdown-user-phone">
                                     <i class="fa-solid fa-circle-check text-emerald-400 text-[9px]"></i>
                                     <span id="dropdown-user-subtitle">Verified Account</span>
@@ -93,7 +93,7 @@
                         </div>
                         <div class="mt-2 pt-2 border-t border-white/15 flex items-center justify-between text-[11px]">
                             <span class="text-blue-200 font-medium">Refund Wallet:</span>
-                            <span class="font-extrabold text-amber-300 text-xs" id="dropdown-user-balance">Rs. 150</span>
+                            <span class="font-extrabold text-amber-300 text-xs" id="dropdown-user-balance">Rs. 0</span>
                         </div>
                     </div>
 
@@ -187,14 +187,45 @@
                 <div class="relative z-10 max-w-3xl mx-auto text-center">
                     <span class="inline-flex items-center gap-1.5 bg-white/15 text-blue-100 text-xs font-extrabold px-3 py-1 rounded-full mb-3 border border-white/20 backdrop-blur-xs">
                         <i class="fa-solid fa-circle-check text-emerald-400 text-[10px]"></i>
-                        Pakistan's Verified Used Books Marketplace & AI Platform
+                        Verified Student Marketplace • Built for Pakistan
                     </span>
                     <h1 class="text-2xl sm:text-4xl lg:text-5xl font-black leading-tight tracking-tight" data-i18n="hero_title">
                         Buy, Sell & Donate Used Textbooks Across Pakistan
                     </h1>
                     <p class="text-xs sm:text-sm text-blue-100/90 mt-2 sm:mt-3 leading-relaxed max-w-2xl mx-auto" data-i18n="hero_subtitle">
-                        Instant ISBN lookup, verified student sellers, free community book donations, and AI-powered recommendations.
+                        Built for Pakistani School, College &amp; University Students — Start with 2 Free Contact Unlocks, affordable textbooks, and free study resources.
                     </p>
+
+                    <!-- Prominent First 2 Free Contact Unlocks & Trust Banner -->
+                    <div class="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left">
+                        <div class="bg-emerald-500/20 border border-emerald-300/40 rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 backdrop-blur-xs">
+                            <div class="w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center text-sm shrink-0 shadow-xs">
+                                <i class="fa-solid fa-gift"></i>
+                            </div>
+                            <div>
+                                <div class="text-xs font-black text-white">First 2 Contact Unlocks Free</div>
+                                <div class="text-[10px] text-emerald-100">Unlock your first 2 sellers at Rs. 0</div>
+                            </div>
+                        </div>
+                        <div class="bg-white/10 border border-white/20 rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 backdrop-blur-xs">
+                            <div class="w-8 h-8 rounded-xl bg-blue-500 text-white flex items-center justify-center text-sm shrink-0 shadow-xs">
+                                <i class="fa-solid fa-shield-halved"></i>
+                            </div>
+                            <div>
+                                <div class="text-xs font-black text-white">Refundable Contact Security Deposit</div>
+                                <div class="text-[10px] text-blue-100">Rs. 50 refunded if no deal is made</div>
+                            </div>
+                        </div>
+                        <div class="bg-white/10 border border-white/20 rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 backdrop-blur-xs">
+                            <div class="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center text-sm shrink-0 shadow-xs">
+                                <i class="fa-solid fa-user-check"></i>
+                            </div>
+                            <div>
+                                <div class="text-xs font-black text-white">Verified Student Marketplace</div>
+                                <div class="text-[10px] text-blue-100">Direct peer-to-peer campus exchanges</div>
+                            </div>
+                        </div>
+                    </div>
 
                     <!-- Prominent Search Bar with Single Filters Toggle Button (Requirement 3 & 4) -->
                     <div class="mt-6 sm:mt-8">
@@ -334,42 +365,41 @@
             </div>
 
                 <!-- ============================================== -->
-                <!-- 📚 QUICK SHELF & CATEGORY NAVIGATOR PILLS -->
+                <!-- 📚 CRISP NON-OVERLAPPING CATEGORY NAVIGATOR -->
                 <!-- ============================================== -->
                 <div class="mb-4">
                     <div class="flex items-center gap-1.5 pb-2 text-xs overflow-x-auto lg:overflow-x-visible whitespace-nowrap scrollbar-none" id="shelf-pills-bar">
                         <button type="button" onclick="filterShelfSection('all')" id="shelf-pill-all" 
-                                class="shelf-pill-btn active px-2.5 py-1.5 bg-blue-600 text-white font-extrabold rounded-xl shadow-xs shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
-                            <i class="fa-solid fa-layer-group text-xs"></i> <span>All Shelves</span>
+                                class="shelf-pill-btn active px-3 py-1.5 bg-blue-600 text-white font-extrabold rounded-xl shadow-xs shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
+                            <i class="fa-solid fa-layer-group text-xs"></i> <span>All Books</span>
                         </button>
-                        <button type="button" onclick="filterShelfSection('ai')" id="shelf-pill-ai" 
-                                class="shelf-pill-btn px-2.5 py-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
-                            <i class="fa-solid fa-wand-magic-sparkles text-amber-500 text-xs"></i> <span>AI Recommended</span>
+                        <button type="button" onclick="filterShelfSection('punjab_board')" id="shelf-pill-punjab_board" 
+                                class="shelf-pill-btn px-3 py-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
+                            <i class="fa-solid fa-book-bookmark text-blue-600 text-xs"></i> <span>Punjab Board</span>
                         </button>
-                        <button type="button" onclick="filterShelfSection('free')" id="shelf-pill-free" 
-                                class="shelf-pill-btn px-2.5 py-1.5 bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-50 font-black rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
-                            <i class="fa-solid fa-gift text-emerald-600 text-xs"></i> <span>Free Donated</span>
-                            <span class="px-1.5 py-0.2 bg-emerald-100 text-emerald-700 rounded-full text-[9px] font-black">Rs. 0</span>
+                        <button type="button" onclick="filterShelfSection('federal_board')" id="shelf-pill-federal_board" 
+                                class="shelf-pill-btn px-3 py-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
+                            <i class="fa-solid fa-building-columns text-indigo-600 text-xs"></i> <span>Federal Board</span>
                         </button>
-                        <button type="button" onclick="filterShelfSection('ptb')" id="shelf-pill-ptb" 
-                                class="shelf-pill-btn px-2.5 py-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
-                            <i class="fa-solid fa-book-bookmark text-blue-600 text-xs"></i> <span>Punjab Textbooks (1–FSc)</span>
-                        </button>
-                        <button type="button" onclick="filterShelfSection('kids')" id="shelf-pill-kids" 
-                                class="shelf-pill-btn px-2.5 py-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
-                            <i class="fa-solid fa-shapes text-amber-500 text-xs"></i> <span>Kids & Story Books</span>
-                        </button>
-                        <button type="button" onclick="filterShelfSection('novels')" id="shelf-pill-novels" 
-                                class="shelf-pill-btn px-2.5 py-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
-                            <i class="fa-solid fa-feather text-purple-600 text-xs"></i> <span>Fiction & Novels</span>
-                        </button>
-                        <button type="button" onclick="filterShelfSection('history')" id="shelf-pill-history" 
-                                class="shelf-pill-btn px-2.5 py-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
-                            <i class="fa-solid fa-landmark text-amber-700 text-xs"></i> <span>History & Literature</span>
+                        <button type="button" onclick="filterShelfSection('sindh_kpk')" id="shelf-pill-sindh_kpk" 
+                                class="shelf-pill-btn px-3 py-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
+                            <i class="fa-solid fa-graduation-cap text-teal-600 text-xs"></i> <span>Sindh &amp; KPK</span>
                         </button>
                         <button type="button" onclick="filterShelfSection('medical')" id="shelf-pill-medical" 
-                                class="shelf-pill-btn px-2.5 py-1.5 bg-white border border-slate-200 hover:border-rose-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
-                            <i class="fa-solid fa-stethoscope text-rose-600 text-xs"></i> <span>Medical & MBBS</span>
+                                class="shelf-pill-btn px-3 py-1.5 bg-white border border-slate-200 hover:border-rose-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
+                            <i class="fa-solid fa-stethoscope text-rose-600 text-xs"></i> <span>Medical &amp; MBBS</span>
+                        </button>
+                        <button type="button" onclick="filterShelfSection('engineering_it')" id="shelf-pill-engineering_it" 
+                                class="shelf-pill-btn px-3 py-1.5 bg-white border border-slate-200 hover:border-blue-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
+                            <i class="fa-solid fa-laptop-code text-sky-600 text-xs"></i> <span>Engineering &amp; IT</span>
+                        </button>
+                        <button type="button" onclick="filterShelfSection('novels_literature')" id="shelf-pill-novels_literature" 
+                                class="shelf-pill-btn px-3 py-1.5 bg-white border border-slate-200 hover:border-purple-300 text-slate-700 font-bold rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
+                            <i class="fa-solid fa-feather text-purple-600 text-xs"></i> <span>Novels &amp; Literature</span>
+                        </button>
+                        <button type="button" onclick="filterShelfSection('free_pdfs')" id="shelf-pill-free_pdfs" 
+                                class="shelf-pill-btn px-3 py-1.5 bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-50 font-black rounded-xl shrink-0 flex items-center gap-1.5 whitespace-nowrap transition-all">
+                            <i class="fa-solid fa-file-pdf text-emerald-600 text-xs"></i> <span>Free Study PDFs</span>
                         </button>
                     </div>
                 </div>
@@ -512,48 +542,17 @@
                 </div>
 
                 <!-- ============================================== -->
-                <!-- 📢 GOOGLE ADSENSE & SPONSOR BANNER SLOT 1 (MIDDLE) -->
+                <!-- 📢 PARTNER BANNER SLOT 1 (Shown only when active ad exists) -->
                 <!-- ============================================== -->
-                <div id="ad-slot-middle" class="w-full max-w-7xl mx-auto my-6 px-4">
+                <div id="ad-slot-middle" class="hidden w-full max-w-7xl mx-auto my-6 px-4">
                     <div class="bg-gradient-to-r from-slate-50 via-slate-100 to-slate-50 border border-dashed border-slate-300 rounded-2xl p-3 sm:p-4 text-center min-h-[90px] flex items-center justify-center transition-all overflow-hidden relative" id="ad-slot-middle-content">
-                        <!-- Google AdSense / Partner Banner Slot #1 -->
-                        <!-- Place <ins class="adsbygoogle" ...></ins> script here when AdSense is approved -->
-                        <div class="text-center py-2">
-                            <span class="inline-block text-[10px] tracking-widest uppercase font-bold text-slate-400 bg-white/80 px-2.5 py-0.5 rounded-full border border-slate-200 mb-1">Sponsored Advertisement</span>
-                            <p class="text-xs font-semibold text-slate-600">Connect with 50,000+ Pakistani Students & Readers on Bookzy AI</p>
-                        </div>
                     </div>
                 </div>
 
                 <!-- ============================================== -->
-                <!-- 4. 🧸 KIDS & STORY BOOKS -->
+                <!-- 4. 📖 NOVELS & LITERATURE (Merged Stories, Fiction, Novels & History) -->
                 <!-- ============================================== -->
-                <div id="kids-books-section" class="shelf-section mb-10 sm:mb-12">
-                    <div class="flex items-center justify-between mb-4">
-                        <div class="flex items-center gap-2.5">
-                            <div class="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center text-xs shadow-xs">
-                                <i class="fa-solid fa-shapes"></i>
-                            </div>
-                            <div>
-                                <h3 class="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-                                    🧸 Kids & Story Books
-                                </h3>
-                                <p class="text-[11px] text-slate-500 font-medium">Illustrated fairy tales, moral stories, and adventures for young readers (Age 5–12)</p>
-                            </div>
-                        </div>
-                        <span class="text-[11px] font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-                            Age 5–12 yrs
-                        </span>
-                    </div>
-                    <div id="kids-books-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                        <!-- Populated by JavaScript -->
-                    </div>
-                </div>
-
-                <!-- ============================================== -->
-                <!-- 5. 📖 FICTION & NOVELS -->
-                <!-- ============================================== -->
-                <div id="fiction-novels-section" class="shelf-section mb-10 sm:mb-12">
+                <div id="novels-literature-section" class="shelf-section mb-10 sm:mb-12">
                     <div class="flex items-center justify-between mb-4">
                         <div class="flex items-center gap-2.5">
                             <div class="w-8 h-8 rounded-xl bg-purple-600 text-white flex items-center justify-center text-xs shadow-xs">
@@ -561,41 +560,41 @@
                             </div>
                             <div>
                                 <h3 class="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-                                    📖 Fiction & Novels
+                                    📖 Novels &amp; Literature
                                 </h3>
-                                <p class="text-[11px] text-slate-500 font-medium">Bestselling Pakistani Urdu & English novels and timeless literary classics</p>
+                                <p class="text-[11px] text-slate-500 font-medium">Urdu &amp; English novels, stories, classics, history, and literary works</p>
                             </div>
                         </div>
                         <span class="text-[11px] font-bold text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200">
-                            Bestsellers
+                            Novels &amp; Literature
                         </span>
                     </div>
-                    <div id="fiction-novels-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div id="novels-literature-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                         <!-- Populated by JavaScript -->
                     </div>
                 </div>
 
                 <!-- ============================================== -->
-                <!-- 6. 🏛️ HISTORY & LITERATURE -->
+                <!-- 5. 💻 ENGINEERING & IT TEXTBOOKS -->
                 <!-- ============================================== -->
-                <section id="history-books-section" class="shelf-section mb-10 sm:mb-12">
+                <section id="engineering-books-section" class="shelf-section mb-10 sm:mb-12">
                     <div class="flex items-center justify-between mb-4">
                         <div class="flex items-center gap-2.5">
-                            <div class="w-8 h-8 rounded-xl bg-amber-800 text-white flex items-center justify-center text-xs shadow-xs">
-                                <i class="fa-solid fa-landmark"></i>
+                            <div class="w-8 h-8 rounded-xl bg-sky-600 text-white flex items-center justify-center text-xs shadow-xs">
+                                <i class="fa-solid fa-laptop-code"></i>
                             </div>
                             <div>
                                 <h3 class="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-                                    🏛️ History & Literature
+                                    💻 Engineering &amp; IT Textbooks
                                 </h3>
-                                <p class="text-[11px] text-slate-500 font-medium">Pakistan history, political movements, Iqbaliyat, and autobiographical memoirs</p>
+                                <p class="text-[11px] text-slate-500 font-medium">Computer Science, Software Engineering, Electrical &amp; Mechanical university books</p>
                             </div>
                         </div>
-                        <span class="text-[11px] font-bold text-amber-900 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-                            Historical & Heritage
+                        <span class="text-[11px] font-bold text-sky-800 bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-200">
+                            CS &amp; Engineering
                         </span>
                     </div>
-                    <div id="history-literature-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div id="engineering-books-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                         <!-- Populated by JavaScript -->
                     </div>
                 </section>
@@ -626,16 +625,10 @@
                 </section>
 
                 <!-- ============================================== -->
-                <!-- 📢 GOOGLE ADSENSE & SPONSOR BANNER SLOT 2 (FOOTER) -->
+                <!-- 📢 PARTNER BANNER SLOT 2 (Shown only when active ad exists) -->
                 <!-- ============================================== -->
-                <div id="ad-slot-footer" class="w-full max-w-7xl mx-auto my-8 px-4">
+                <div id="ad-slot-footer" class="hidden w-full max-w-7xl mx-auto my-8 px-4">
                     <div class="bg-gradient-to-r from-slate-50 via-slate-100 to-slate-50 border border-dashed border-slate-300 rounded-2xl p-3 sm:p-4 text-center min-h-[90px] flex items-center justify-center transition-all overflow-hidden relative" id="ad-slot-footer-content">
-                        <!-- Google AdSense / Partner Banner Slot #2 -->
-                        <!-- Place <ins class="adsbygoogle" ...></ins> script here when AdSense is approved -->
-                        <div class="text-center py-2">
-                            <span class="inline-block text-[10px] tracking-widest uppercase font-bold text-slate-400 bg-white/80 px-2.5 py-0.5 rounded-full border border-slate-200 mb-1">Sponsored Partner</span>
-                            <p class="text-xs font-semibold text-slate-600">Verified Study Resources & Academic Preparation across Pakistan</p>
-                        </div>
                     </div>
                 </div>
 
@@ -816,39 +809,6 @@
                                     class="px-5 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5 active:scale-95">
                                 <i class="fa-solid fa-magnifying-glass text-xs"></i>
                                 <span>Lookup</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Sample Books for Instant Testing -->
-                    <div class="mt-5 pt-4 border-t border-slate-100">
-                        <span class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2.5">
-                            <i class="fa-solid fa-wand-magic-sparkles text-amber-500 mr-1"></i> Sample Books (Click to Test Instant Lookup):
-                        </span>
-                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                            <button type="button" onclick="quickScanSampleBook('9780132350884')" class="text-left p-3 bg-blue-50/70 hover:bg-blue-100 rounded-xl border border-blue-200 text-xs transition-all hover:shadow-xs group">
-                                <span class="font-bold text-blue-950 block truncate group-hover:text-blue-800">Clean Code (Agile)</span>
-                                <span class="text-[10px] text-blue-700 font-mono">9780132350884</span>
-                            </button>
-                            <button type="button" onclick="quickScanSampleBook('9780078022128')" class="text-left p-3 bg-blue-50/70 hover:bg-blue-100 rounded-xl border border-blue-200 text-xs transition-all hover:shadow-xs group">
-                                <span class="font-bold text-blue-950 block truncate group-hover:text-blue-800">Software Eng. (Pressman)</span>
-                                <span class="text-[10px] text-blue-700 font-mono">9780078022128</span>
-                            </button>
-                            <button type="button" onclick="quickScanSampleBook('9781118063330')" class="text-left p-3 bg-blue-50/70 hover:bg-blue-100 rounded-xl border border-blue-200 text-xs transition-all hover:shadow-xs group">
-                                <span class="font-bold text-blue-950 block truncate group-hover:text-blue-800">Operating Systems (Silb.)</span>
-                                <span class="text-[10px] text-blue-700 font-mono">9781118063330</span>
-                            </button>
-                            <button type="button" onclick="quickScanSampleBook('9780262033848')" class="text-left p-3 bg-blue-50/70 hover:bg-blue-100 rounded-xl border border-blue-200 text-xs transition-all hover:shadow-xs group">
-                                <span class="font-bold text-blue-950 block truncate group-hover:text-blue-800">Algorithms (CLRS)</span>
-                                <span class="text-[10px] text-blue-700 font-mono">9780262033848</span>
-                            </button>
-                            <button type="button" onclick="quickScanSampleBook('9789694370002')" class="text-left p-3 bg-slate-50 hover:bg-blue-50 rounded-xl border border-slate-200 text-xs transition-all hover:shadow-xs group">
-                                <span class="font-bold text-slate-900 block truncate group-hover:text-blue-800">Peer-e-Kamil (Novel)</span>
-                                <span class="text-[10px] text-blue-700 font-mono">9789694370002</span>
-                            </button>
-                            <button type="button" onclick="quickScanSampleBook('9789695840123')" class="text-left p-3 bg-slate-50 hover:bg-blue-50 rounded-xl border border-slate-200 text-xs transition-all hover:shadow-xs group">
-                                <span class="font-bold text-slate-900 block truncate group-hover:text-blue-800">ICS Computer 12 PTB</span>
-                                <span class="text-[10px] text-blue-700 font-mono">9789695840123</span>
                             </button>
                         </div>
                     </div>
@@ -1135,6 +1095,11 @@
                                 <i class="fa-solid fa-circle-check text-emerald-600 text-sm"></i>
                                 <span id="sell-pdf-filename-display">file.pdf</span>
                             </div>
+                            <label id="sell-pdf-copyright-label" class="mt-2.5 flex items-start gap-2 text-[11px] text-slate-700 bg-white border border-blue-200 rounded-lg p-2.5 cursor-pointer select-none">
+                                <input type="checkbox" id="sell-pdf-copyright-confirm" name="pdf_copyright_confirmed" value="1"
+                                       class="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 shrink-0">
+                                <span class="leading-snug font-medium">I confirm this PDF is my own self-written notes, open-educational material, or non-copyrighted study guide (pirated textbooks are strictly prohibited).</span>
+                            </label>
                         </div>
 
                         <button type="submit" id="sell-submit-btn" class="w-full py-3 bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700 text-white rounded-xl text-xs font-extrabold shadow-md flex items-center justify-center gap-2 transition-all">
@@ -1186,8 +1151,8 @@
                         <img id="profile-tab-avatar" class="w-full h-full object-cover hidden">
                         <i id="profile-tab-icon" class="fa-solid fa-user-graduate"></i>
                     </div>
-                    <h3 id="profile-tab-name" class="font-extrabold text-slate-900 text-base">Student User</h3>
-                    <p id="profile-tab-phone" class="text-xs text-slate-500 font-mono">0301-xxxxxxx</p>
+                    <h3 id="profile-tab-name" class="font-extrabold text-slate-900 text-base">Your Account</h3>
+                    <p id="profile-tab-phone" class="text-xs text-slate-500 font-mono"></p>
                     <p id="profile-tab-city" class="text-xs text-slate-600 mt-0.5">Pakistan</p>
                     
                     <div class="flex items-center justify-center gap-1 text-amber-500 text-xs font-bold mt-1" id="profile-tab-rating">
@@ -1230,7 +1195,7 @@
                     <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                         <i class="fa-solid fa-id-badge text-blue-700"></i> Account Authentication
                     </h4>
-                    <p class="text-[11px] text-slate-500 mb-3">Sign in with password or use the Quick User Switcher above.</p>
+                    <p class="text-[11px] text-slate-500 mb-3">Sign in with your mobile number or create a new Bookzy AI account.</p>
                     <div class="flex gap-2">
                         <button onclick="openAuthModal('login')" class="flex-1 py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold transition-colors">
                             Account Sign In
@@ -1291,13 +1256,13 @@
 
             <!-- Target Book & Seller Summary -->
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 my-3">
-                <h4 id="modal-book-title" class="font-bold text-xs text-slate-900 truncate">Book Title</h4>
+                <h4 id="modal-book-title" class="font-bold text-xs text-slate-900 truncate"></h4>
                 <div class="flex items-center justify-between text-xs mt-1">
-                    <span class="text-slate-500">Book Price: <strong id="modal-book-price" class="text-blue-700">Rs. 0</strong></span>
-                    <span class="text-slate-500">Seller: <strong id="modal-seller-name" class="text-slate-800">Seller</strong></span>
+                    <span class="text-slate-500">Book Price: <strong id="modal-book-price" class="text-blue-700"></strong></span>
+                    <span class="text-slate-500">Seller: <strong id="modal-seller-name" class="text-slate-800"></strong></span>
                 </div>
                 <div class="flex items-center justify-between mt-1">
-                    <p id="modal-seller-city" class="text-[10px] text-slate-400 truncate">City</p>
+                    <p id="modal-seller-city" class="text-[10px] text-slate-400 truncate"></p>
                     <span id="modal-seller-rating-pill" class="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200/80 px-2 py-0.5 rounded-full text-[10px] font-bold">★ 5.0</span>
                 </div>
                 <div id="modal-pdf-download-wrapper" class="hidden mt-2 pt-2 border-t border-slate-200">
@@ -1340,7 +1305,7 @@
                         <span class="px-1.5 py-0.2 bg-emerald-200 text-emerald-900 rounded text-[9px] uppercase tracking-wider font-extrabold" id="gateway-mode-badge">Instant Verification</span>
                     </div>
                     <p class="text-[10px] text-emerald-800 mt-0.5" id="gateway-mode-desc">
-                        Direct encrypted phone & WhatsApp access with automated escrow protection.
+                        Verified Student Marketplace — direct seller phone &amp; WhatsApp access with a Refundable Contact Security Deposit.
                     </p>
                 </div>
             </div>
@@ -1441,7 +1406,7 @@
         </button>
 
         <h3 class="font-extrabold text-slate-900 text-sm mb-1">Edit Your Book Listing</h3>
-        <p class="text-xs text-slate-500 mb-3" id="edit-modal-title">Book Title</p>
+        <p class="text-xs text-slate-500 mb-3" id="edit-modal-title"></p>
 
         <input type="hidden" id="edit-listing-id">
 
@@ -1635,8 +1600,8 @@
         <span class="inline-block bg-amber-500 text-white text-[10px] uppercase font-black px-2 py-0.5 rounded mb-2">
             Sponsored Offer
         </span>
-        <h4 id="ad-sponsor-name" class="font-extrabold text-slate-900 text-sm">Sponsor Name</h4>
-        <p id="ad-headline" class="text-xs text-slate-600 mt-1 line-clamp-2">Discount offer</p>
+        <h4 id="ad-sponsor-name" class="font-extrabold text-slate-900 text-sm"></h4>
+        <p id="ad-headline" class="text-xs text-slate-600 mt-1 line-clamp-2"></p>
 
         <img id="ad-image" src="" class="w-full h-44 object-cover rounded-xl my-3 shadow-xs">
 
@@ -1820,7 +1785,7 @@
         <div class="p-4 bg-gradient-to-br from-amber-50 to-orange-50 border-b border-amber-100 flex items-center justify-between">
             <div>
                 <span class="text-[11px] text-amber-900 font-semibold uppercase tracking-wider block">Available Balance</span>
-                <span class="text-2xl font-black text-amber-950 font-mono" id="wallet-modal-current-balance">Rs. 100</span>
+                <span class="text-2xl font-black text-amber-950 font-mono" id="wallet-modal-current-balance">Rs. 0</span>
             </div>
             <div class="text-right">
                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
@@ -2059,7 +2024,7 @@
                 🔒 Action Required: Confirm Your Pending Deal to Unlock Your Account
             </h3>
             <p class="text-xs text-slate-600 text-center mt-2 leading-relaxed">
-                Buyer <strong id="deal-lock-buyer-name" class="text-slate-900">Buyer</strong> unlocked your contact for <strong id="deal-lock-book-title" class="text-blue-900">Book</strong>. Jab tak aap <span class="font-bold text-emerald-700">Yes</span> ya <span class="font-bold text-rose-700">No (with reason)</span> select nahi karenge, aapka Seller Account locked rahega.
+                Buyer <strong id="deal-lock-buyer-name" class="text-slate-900">Buyer</strong> unlocked your contact for <strong id="deal-lock-book-title" class="text-blue-900">this book</strong>. Your seller account remains locked until you select <span class="font-bold text-emerald-700">Yes</span> or <span class="font-bold text-rose-700">No (with a reason)</span>.
             </p>
         </div>
 
@@ -2067,11 +2032,11 @@
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 my-3 flex items-center gap-3">
             <img id="deal-lock-book-cover" src="https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=120" alt="Cover" class="w-12 h-16 object-cover rounded-xl border border-slate-200 bg-white shrink-0">
             <div class="min-w-0 flex-1">
-                <h4 id="deal-lock-card-title" class="font-bold text-xs text-slate-900 truncate">Book Title</h4>
-                <div class="text-[11px] text-slate-500 mt-0.5">Price: <strong id="deal-lock-card-price" class="text-blue-700 font-extrabold">Rs. 0</strong></div>
+                <h4 id="deal-lock-card-title" class="font-bold text-xs text-slate-900 truncate"></h4>
+                <div class="text-[11px] text-slate-500 mt-0.5">Price: <strong id="deal-lock-card-price" class="text-blue-700 font-extrabold"></strong></div>
                 <div class="text-[11px] text-slate-600 mt-0.5 flex flex-wrap items-center gap-x-2">
-                    <span id="deal-lock-card-buyer">Buyer: Student</span> • 
-                    <span id="deal-lock-card-phone" class="font-mono text-slate-500">0300-XXXXXXX</span>
+                    <span id="deal-lock-card-buyer"></span> • 
+                    <span id="deal-lock-card-phone" class="font-mono text-slate-500"></span>
                 </div>
                 <div id="deal-lock-card-time" class="text-[10px] text-slate-400 mt-0.5 font-mono">Unlocked recently</div>
             </div>
@@ -2103,17 +2068,17 @@
             </div>
             <!-- Quick Chips -->
             <div class="flex flex-wrap gap-1.5" id="deal-lock-chips">
-                <button type="button" onclick="setDealLockReason('Buyer ne rabta nahi kiya')" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-300 rounded-lg text-[10px] font-bold transition-colors">
-                    Buyer ne rabta nahi kiya
+                <button type="button" onclick="setDealLockReason('Buyer did not contact me')" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-300 rounded-lg text-[10px] font-bold transition-colors">
+                    Buyer did not contact me
                 </button>
-                <button type="button" onclick="setDealLockReason('Price par baat nahi bani')" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-300 rounded-lg text-[10px] font-bold transition-colors">
-                    Price par baat nahi bani
+                <button type="button" onclick="setDealLockReason('Could not agree on price')" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-300 rounded-lg text-[10px] font-bold transition-colors">
+                    Could not agree on price
                 </button>
-                <button type="button" onclick="setDealLockReason('Buyer ne cancel kar diya')" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-300 rounded-lg text-[10px] font-bold transition-colors">
-                    Buyer ne cancel kar diya
+                <button type="button" onclick="setDealLockReason('Buyer cancelled the request')" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-300 rounded-lg text-[10px] font-bold transition-colors">
+                    Buyer cancelled the request
                 </button>
-                <button type="button" onclick="setDealLockReason('Book pehle hi sale ho gayi')" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-300 rounded-lg text-[10px] font-bold transition-colors">
-                    Book pehle hi sale ho gayi
+                <button type="button" onclick="setDealLockReason('Book was already sold')" class="px-2.5 py-1 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-300 rounded-lg text-[10px] font-bold transition-colors">
+                    Book was already sold
                 </button>
             </div>
             <textarea id="deal-lock-reason-input" rows="2" placeholder="Enter reason (or click a quick chip above)..." class="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:outline-none"></textarea>
@@ -2242,10 +2207,10 @@
                     <input type="hidden" id="onboard-age-group-value" value="teens">
                 </div>
 
-                <!-- 4. City Selection (Including Punjab & Balochistan Cities) -->
+                <!-- 4. City Selection -->
                 <div>
                     <label class="block font-bold text-slate-800 mb-1 flex items-center gap-1.5">
-                        <i class="fa-solid fa-location-dot text-rose-600"></i> City (Punjab & Balochistan Available) *
+                        <i class="fa-solid fa-location-dot text-rose-600"></i> City *
                     </label>
                     <select id="onboard-city-select" required class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-500">
                         {% for city in cities %}
@@ -2254,7 +2219,7 @@
                     </select>
                 </div>
 
-                <!-- 5. Reading Interests (Story Books, PTB 1-FSc, Fiction, Novels, History, Free Books) -->
+                <!-- 5. Reading Interests -->
                 <div>
                     <label class="block font-bold text-slate-800 mb-1.5 flex items-center justify-between">
                         <span class="flex items-center gap-1.5">
@@ -2265,27 +2230,23 @@
                     <div class="flex flex-wrap gap-1.5" id="onboard-interest-chips">
                         <button type="button" onclick="toggleOnboardInterest('free_only', this)" data-interest="free_only"
                                 class="interest-chip active px-3 py-1.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-800 font-bold text-xs flex items-center gap-1.5 transition-all">
-                            <i class="fa-solid fa-gift text-emerald-600 text-xs"></i> <span>Free Books (Rs. 0)</span>
+                            <i class="fa-solid fa-gift text-emerald-600 text-xs"></i> <span>Free Study PDFs &amp; Books</span>
                         </button>
                         <button type="button" onclick="toggleOnboardInterest('ptb_textbooks', this)" data-interest="ptb_textbooks"
                                 class="interest-chip active px-3 py-1.5 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-800 font-bold text-xs flex items-center gap-1.5 transition-all">
-                            <i class="fa-solid fa-book-bookmark text-blue-600 text-xs"></i> <span>Punjab Textbooks 1–FSc</span>
+                            <i class="fa-solid fa-book-bookmark text-blue-600 text-xs"></i> <span>Board Textbooks (Punjab / Federal / Sindh &amp; KPK)</span>
                         </button>
-                        <button type="button" onclick="toggleOnboardInterest('story_books', this)" data-interest="story_books"
-                                class="interest-chip px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs flex items-center gap-1.5 hover:border-blue-400 transition-all">
-                            <i class="fa-solid fa-shapes text-amber-500 text-xs"></i> <span>Story Books</span>
+                        <button type="button" onclick="toggleOnboardInterest('medical', this)" data-interest="medical"
+                                class="interest-chip px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs flex items-center gap-1.5 hover:border-rose-400 transition-all">
+                            <i class="fa-solid fa-stethoscope text-rose-600 text-xs"></i> <span>Medical &amp; MBBS</span>
                         </button>
-                        <button type="button" onclick="toggleOnboardInterest('novels', this)" data-interest="novels"
+                        <button type="button" onclick="toggleOnboardInterest('engineering_it', this)" data-interest="engineering_it"
                                 class="interest-chip px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs flex items-center gap-1.5 hover:border-blue-400 transition-all">
-                            <i class="fa-solid fa-feather text-purple-600 text-xs"></i> <span>Novels</span>
+                            <i class="fa-solid fa-laptop-code text-sky-600 text-xs"></i> <span>Engineering &amp; IT</span>
                         </button>
-                        <button type="button" onclick="toggleOnboardInterest('fiction', this)" data-interest="fiction"
-                                class="interest-chip px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs flex items-center gap-1.5 hover:border-blue-400 transition-all">
-                            <i class="fa-solid fa-book-open text-sky-600 text-xs"></i> <span>Fiction</span>
-                        </button>
-                        <button type="button" onclick="toggleOnboardInterest('history', this)" data-interest="history"
-                                class="interest-chip px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs flex items-center gap-1.5 hover:border-blue-400 transition-all">
-                            <i class="fa-solid fa-landmark text-amber-700 text-xs"></i> <span>History</span>
+                        <button type="button" onclick="toggleOnboardInterest('novels_literature', this)" data-interest="novels_literature"
+                                class="interest-chip px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold text-xs flex items-center gap-1.5 hover:border-purple-400 transition-all">
+                            <i class="fa-solid fa-feather text-purple-600 text-xs"></i> <span>Novels &amp; Literature</span>
                         </button>
                     </div>
                 </div>
@@ -2333,47 +2294,6 @@
                             class="w-full py-3 bg-blue-700 hover:bg-blue-800 text-white font-black rounded-xl text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 transition-all">
                         <i class="fa-solid fa-right-to-bracket"></i>
                         <span>Sign In to Account</span>
-                    </button>
-                    <div class="text-center pt-1">
-                        <button type="button" onclick="switchOnboardTab('reader')" class="text-xs text-blue-700 hover:text-blue-900 font-bold hover:underline inline-flex items-center gap-1">
-                            <i class="fa-solid fa-arrow-left text-[10px]"></i> Back to Quick Reader Sign-In
-                        </button>
-                    </div>
-                </div>
-            </form>
-        </div>
-
-        <!-- PANEL 3: Admin Staff Login -->
-        <div id="onboard-view-admin" class="hidden">
-            <div class="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs flex items-center gap-2 mb-2">
-                <i class="fa-solid fa-shield-halved text-amber-600 text-sm shrink-0"></i>
-                <span class="text-[11px] font-medium">Restricted operations portal. Requires verified administrator credentials.</span>
-            </div>
-
-            <form id="onboard-admin-form" onsubmit="handleOnboardAdminLogin(event)" class="space-y-3.5 pt-1 text-xs">
-                <div id="onboard-admin-err" class="hidden p-2.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-semibold"></div>
-
-                <div>
-                    <label class="block font-bold text-slate-800 mb-1 flex items-center gap-1.5">
-                        <i class="fa-solid fa-user-shield text-blue-600"></i> Admin Username or Email
-                    </label>
-                    <input type="text" id="onboard-admin-ident" required placeholder="admin or staff@bookzy.pk" 
-                           class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-medium text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                </div>
-
-                <div>
-                    <label class="block font-bold text-slate-800 mb-1 flex items-center gap-1.5">
-                        <i class="fa-solid fa-lock text-blue-600"></i> Admin Password
-                    </label>
-                    <input type="password" id="onboard-admin-pass" required placeholder="••••••••" 
-                           class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-medium text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                </div>
-
-                <div class="pt-2 space-y-2">
-                    <button type="submit" 
-                            class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-black rounded-xl text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 transition-all">
-                        <i class="fa-solid fa-key text-amber-400"></i>
-                        <span>Sign In to Admin Panel</span>
                     </button>
                     <div class="text-center pt-1">
                         <button type="button" onclick="switchOnboardTab('reader')" class="text-xs text-blue-700 hover:text-blue-900 font-bold hover:underline inline-flex items-center gap-1">
