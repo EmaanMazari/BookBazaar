@@ -334,9 +334,9 @@ function updateUserUI() {
     if (profileRating) profileRating.textContent = `★ ${STATE.currentUser.rating} (${STATE.currentUser.total_reviews} reviews)`;
     if (profileWallet) profileWallet.textContent = `Rs. ${(Number.isNaN(realWalletBalance) ? 0 : realWalletBalance).toFixed(2)}`;
     
-    // Display user's actual name in header dropdown button
+    // Display user's actual name in header dropdown button (compact, icon already precedes label)
     if (authBtnLabel) {
-        authBtnLabel.textContent = `👤 ${userDisplayName}`;
+        authBtnLabel.textContent = userDisplayName;
     }
 
     if (dropName) dropName.textContent = STATE.currentUser.full_name;
