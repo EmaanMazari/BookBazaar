@@ -16,6 +16,19 @@
     --shadow-subtle: 0 4px 20px -2px rgba(29, 78, 216, 0.06);
 }
 
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    max-width: 100%;
+    overflow-x: hidden;
+    position: relative;
+}
+
 body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     background-color: var(--background);
@@ -281,6 +294,58 @@ section.tab-page,
         border: none !important;
         display: flex !important;
         flex-direction: column !important;
+    }
+
+    main,
+    #app-shell,
+    #app-wrapper,
+    section.tab-page,
+    .shelf-section {
+        max-width: 100% !important;
+    }
+
+    #app-shell {
+        padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    /* Compact Mobile Top Header: BZ Bookzy AI + Refundable Wallet + User Profile Icon fit in 1 row */
+    #top-wallet-pill {
+        font-size: 11px !important;
+        padding: 4px 8px !important;
+        gap: 4px !important;
+        white-space: nowrap !important;
+        line-height: 1.2 !important;
+    }
+
+    #top-wallet-pill span {
+        font-size: 11px !important;
+    }
+
+    #header-my-account-btn,
+    #top-signout-btn {
+        display: none !important;
+    }
+
+    #user-menu-btn {
+        padding: 4px 8px !important;
+    }
+
+    #user-menu-container.is-logged-in #auth-btn-label {
+        display: none !important;
+    }
+
+    #user-profile-dropdown {
+        position: fixed !important;
+        top: 54px !important;
+        right: 12px !important;
+        left: auto !important;
+        max-width: calc(100vw - 24px) !important;
+    }
+}
+
+@media (max-width: 640px) {
+    #sell-book-form .sell-form-grid {
+        grid-template-columns: 1fr !important;
     }
 }
 

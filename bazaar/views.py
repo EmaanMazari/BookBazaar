@@ -91,8 +91,11 @@ def index_view(request):
         'Sindh & KPK',
         'Medical & MBBS',
         'Engineering & IT',
-        'Novels & Literature',
+        'Kids & Children',
+        'History',
+        'Fiction & Novels',
         'Free Study PDFs',
+        'Novels & Literature',
         'University / Higher Ed',
         'Business, Commerce & BBA',
         'CSS & Competitive Exams',
@@ -1107,11 +1110,35 @@ def get_listings(request):
         listings = filter_listings_by_search(listings, q)
 
     if category and category not in ('All', 'All Books', 'All Categories'):
-        if category == 'Novels & Literature':
+        if category == 'Kids & Children':
+            listings = listings.filter(
+                Q(book__category__in=['Kids & Children', 'Story Books']) |
+                Q(target_age_group='kids') |
+                Q(book__target_age_group='kids')
+            ).exclude(
+                Q(book__category='History') | Q(book__title__icontains='history') | Q(book__title__icontains='tareekh')
+            )
+        elif category == 'History':
+            listings = listings.filter(
+                Q(book__category='History') |
+                Q(book__subject__icontains='history') |
+                Q(book__title__icontains='history') |
+                Q(book__title__icontains='tareekh') |
+                Q(book__title__icontains='balochistan') |
+                Q(book__title__icontains='mehrgarh')
+            )
+        elif category == 'Fiction & Novels':
+            listings = listings.filter(
+                book__category__in=[
+                    'Fiction & Novels', 'Novels & Literature', 'Fiction', 'Novels',
+                    'Urdu Literature & Novels', 'Literature & Fiction', 'General Fiction & Non-Fiction'
+                ]
+            )
+        elif category == 'Novels & Literature':
             listings = listings.filter(
                 book__category__in=[
                     'Novels & Literature', 'Story Books', 'Fiction', 'Novels',
-                    'Urdu Literature & Novels', 'General Fiction & Non-Fiction', 'History'
+                    'Urdu Literature & Novels', 'Literature & Fiction', 'General Fiction & Non-Fiction', 'History'
                 ]
             )
         elif category == 'Medical & MBBS':
@@ -1139,7 +1166,8 @@ def get_listings(request):
         elif category == 'Free Study PDFs':
             listings = listings.filter(
                 Q(is_free=True) | Q(price=Decimal('0.00')) | Q(book__category='Free Study PDFs') |
-                (Q(pdf_binary__isnull=False) & ~Q(pdf_binary=b'')) | ~Q(pdf_file='')
+                (Q(pdf_binary__isnull=False) & ~Q(pdf_binary=b'')) |
+                (Q(pdf_file__isnull=False) & ~Q(pdf_file=''))
             )
         else:
             listings = listings.filter(book__category=category)

@@ -63,6 +63,7 @@ const I18N = {
         nav_scan: "Scan ISBN",
         nav_sell: "Sell Book",
         nav_deals: "My Unlocks",
+        nav_cart: "🛒 Cart",
         nav_profile: "Profile",
         hero_title: "Buy & Sell Used Textbooks Across Pakistan",
         hero_subtitle: "Scan any book barcode to compare seller prices or sell your used books in seconds.",
@@ -108,6 +109,7 @@ const I18N = {
         nav_scan: "بارکوڈ اسکین",
         nav_sell: "کتاب بیچیں",
         nav_deals: "میرے رابطے",
+        nav_cart: "🛒 کارٹ",
         nav_profile: "پروفائل",
         hero_title: "پاکستان میں درسی اور عام کتب پر بچت کریں",
         hero_subtitle: "کتاب کا بارکوڈ اسکین کریں، سستے ترین ریٹس موازنہ کریں یا پرانی کتاب چند لمحوں میں بیچیں۔",
@@ -276,8 +278,10 @@ function updateUserUI() {
     const dropBal = document.getElementById('dropdown-user-balance');
     const profileName = document.getElementById('profile-tab-name');
     const profilePhone = document.getElementById('profile-tab-phone');
+    const userMenuContainer = document.getElementById('user-menu-container');
 
     if (!STATE.currentUser) {
+        if (userMenuContainer) userMenuContainer.classList.remove('is-logged-in');
         if (authBtnLabel) authBtnLabel.textContent = 'Sign In / Register';
         if (topWallet) topWallet.textContent = '';
         if (topBal) topBal.textContent = '';
@@ -299,6 +303,7 @@ function updateUserUI() {
     const realWalletBalance = parseFloat(STATE.currentUser.wallet_balance ?? 0);
     const walletDisplayStr = `Rs. ${Number.isNaN(realWalletBalance) ? '0' : realWalletBalance.toFixed(0)}`;
 
+    if (userMenuContainer) userMenuContainer.classList.add('is-logged-in');
     if (topWalletPill) topWalletPill.classList.remove('hidden');
     if (headerMyAccountBtn) headerMyAccountBtn.classList.remove('hidden');
     if (headerMyAccountLabel) headerMyAccountLabel.textContent = `👤 ${userDisplayName}`;
@@ -785,62 +790,223 @@ function createBookCardHtml(item, options = {}) {
     `;
 }
 
+// Shared category predicates for homepage shelves & top pill filtering
+function isKidsBookItem(item) {
+    const cat = item.book?.category || item.category || '';
+    const age = item.target_age_group || item.book?.target_age_group || '';
+    const title = (item.book?.title || item.title || '').toLowerCase();
+    const subj = (item.book?.subject || item.subject || '').toLowerCase();
+
+    if (cat === 'History' || title.includes('history') || title.includes('tareekh') || subj.includes('history') || title.includes('balochistan')) {
+        return false;
+    }
+    if (cat !== 'Kids & Children' && (cat.includes('Textbook') || cat.includes('Matric') || cat.includes('FSc') || cat.includes('Engineering') || cat.includes('Medical') || title.includes('textbook') || title.includes('punjab board'))) {
+        return false;
+    }
+    if (age === 'general' || age === 'adult') {
+        return false;
+    }
+
+    return cat === 'Kids & Children' ||
+           cat === 'Story Books' ||
+           title.includes('sheikh chilli') ||
+           title.includes('taleem-o-tarbiyat') ||
+           title.includes('chalawa') ||
+           title.includes('alif laila') ||
+           title.includes('aesop') ||
+           title.includes('jungle book') ||
+           title.includes('cinderella') ||
+           title.includes('fairy tales') ||
+           title.includes('fables') ||
+           (title.includes('kahani') && !title.includes('history')) ||
+           (title.includes('story') && !title.includes('history')) ||
+           title.includes('bachon');
+}
+
+function isHistoryBookItem(item) {
+    const cat = item.book?.category || item.category || '';
+    const title = (item.book?.title || item.title || '').toLowerCase();
+    const subj = (item.book?.subject || item.subject || '').toLowerCase();
+    const desc = (item.description || item.book?.description || '').toLowerCase();
+
+    if (title.includes('physics') || title.includes('chemistry') || title.includes('mathematics') || title.includes('biology') || title.includes('computer')) {
+        return false;
+    }
+    if (['Story Books', 'Kids & Children', 'Fiction', 'Novels', 'Fiction & Novels', 'Medical & MBBS / BDS', 'Medical & MBBS'].includes(cat)) {
+        return false;
+    }
+
+    return cat === 'History' ||
+           subj.includes('history') ||
+           title.includes('history') ||
+           title.includes('tareekh') ||
+           title.includes('iqbal') ||
+           title.includes('balochistan') ||
+           title.includes('mehrgarh') ||
+           desc.includes('history');
+}
+
+function isFictionNovelItem(item) {
+    const cat = item.book?.category || item.category || '';
+    const title = (item.book?.title || item.title || '').toLowerCase();
+    const subj = (item.book?.subject || item.subject || '').toLowerCase();
+
+    if (['History', 'Story Books', 'Kids & Children', 'Medical & MBBS / BDS', 'Medical & MBBS', 'Punjab Textbooks (Primary to FSc)'].includes(cat)) {
+        return false;
+    }
+
+    return [
+        'Fiction & Novels', 'Novels & Literature', 'Fiction', 'Novels',
+        'Urdu Literature & Novels', 'Literature & Fiction', 'General Fiction & Non-Fiction'
+    ].includes(cat) || title.includes('novel') || title.includes('fiction') || subj.includes('literature');
+}
+
+function isEngineeringBookItem(item) {
+    const cat = item.book?.category || item.category || '';
+    const title = (item.book?.title || item.title || '').toLowerCase();
+    const subj = (item.book?.subject || item.subject || '').toLowerCase();
+    return ['Engineering & IT', 'Software Engineering', 'Computer Science & IT', 'Electrical & Mechanical Eng.'].includes(cat) ||
+           title.includes('software') || title.includes('algorithm') || title.includes('operating system') ||
+           title.includes('clean code') || title.includes('computer') || subj.includes('engineering') || subj.includes('computer');
+}
+
+function isMedicalBookItem(item) {
+    const cat = item.book?.category || item.category || '';
+    const title = (item.book?.title || item.title || '').toLowerCase();
+    const subj = (item.book?.subject || item.subject || '').toLowerCase();
+    const desc = (item.description || item.book?.description || '').toLowerCase();
+    return cat === 'Medical & MBBS' || cat === 'Medical & MBBS / BDS' || cat.includes('Medical') || cat.includes('MBBS') || cat.includes('BDS') ||
+           title.includes('physiology') || title.includes('anatomy') || title.includes('pathology') ||
+           title.includes('biochemistry') || title.includes('mdcat') || title.includes('mbbs') ||
+           title.includes('guyton') || title.includes('snell') || title.includes('robbins') ||
+           title.includes('chaurasia') || title.includes('harper') ||
+           subj.includes('medical') || subj.includes('physiology') || subj.includes('anatomy') ||
+           desc.includes('mbbs') || desc.includes('medical college') || desc.includes('mdcat');
+}
+
 // Render dedicated shelves on the homepage
 function renderShelves(listings) {
-    if (!listings || !listings.length) return;
+    const list = Array.isArray(listings) ? listings : [];
 
-    // 1. Free Donated Books & Study PDFs (Rs. 0 / is_free)
+    // 1. Free Donated Books (Community Giveaway - Rs. 0) — ALWAYS visible at top
     const freeContainer = document.getElementById('free-books-container');
     const freeSection = document.getElementById('free-books-section');
     if (freeContainer) {
-        const freeItems = listings.filter(item => item.is_free || parseFloat(item.price) === 0);
+        const freeItems = list.filter(item => Boolean(item.is_free || parseFloat(item.price) === 0));
+        if (freeSection) {
+            freeSection.classList.remove('hidden');
+            freeSection.style.removeProperty('display');
+        }
         if (freeItems.length > 0) {
             freeContainer.innerHTML = freeItems.slice(0, 8).map(item => createBookCardHtml(item)).join('');
-            if (freeSection) freeSection.classList.remove('hidden');
         } else {
-            if (freeSection) freeSection.classList.add('hidden');
+            freeContainer.innerHTML = `
+                <div class="col-span-full p-6 text-center bg-emerald-50/60 rounded-2xl border border-dashed border-emerald-300">
+                    <p class="text-xs font-bold text-emerald-900 mb-2">No free donated books listed at the moment — donate an old textbook or notes at Rs. 0 to help a student!</p>
+                    <button type="button" onclick="openSellSection(); setTimeout(() => { if (typeof toggleSellFreeDonation === 'function') toggleSellFreeDonation(true); }, 150);"
+                            class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-xs cursor-pointer transition-all">
+                        🎁 Donate a Book Free (Rs. 0)
+                    </button>
+                </div>
+            `;
         }
     }
+
+    if (!list.length) return;
 
     // 2. Punjab Textbooks (Class 1 to FSc)
-    renderPtbShelf(listings, CURRENT_PTB_FILTER);
+    renderPtbShelf(list, CURRENT_PTB_FILTER);
 
-    // 3. Novels & Literature (Merged Story Books, Fiction, Novels, Urdu Literature & History)
-    const novelsContainer = document.getElementById('novels-literature-container');
-    const novelsSection = document.getElementById('novels-literature-section');
-    if (novelsContainer) {
-        const novelItems = listings.filter(item => {
-            const cat = item.book?.category || '';
-            const title = (item.book?.title || '').toLowerCase();
-            const subj = (item.book?.subject || '').toLowerCase();
-            if (cat === 'Medical & MBBS / BDS' || cat === 'Medical & MBBS' || cat === 'Punjab Textbooks (Primary to FSc)') {
-                return false;
+    // 3. Kids & Children
+    const kidsContainer = document.getElementById('kids-books-container');
+    const kidsSection = document.getElementById('kids-books-section');
+    if (kidsContainer) {
+        const priorityKidsTitles = [
+            'sheikh chilli',
+            'taleem-o-tarbiyat',
+            'chalawa',
+            'alif laila',
+            'aesop',
+            'jungle book',
+            'cinderella'
+        ];
+        const rawKidsItems = list.filter(isKidsBookItem);
+        const seenIsbns = new Set();
+        const kidsItems = [];
+
+        for (const pk of priorityKidsTitles) {
+            for (const item of rawKidsItems) {
+                const key = item.book?.isbn || `id-${item.id}`;
+                const title = (item.book?.title || '').toLowerCase();
+                if (title.includes(pk) && !seenIsbns.has(key)) {
+                    kidsItems.push(item);
+                    seenIsbns.add(key);
+                    break;
+                }
             }
-            return [
-                'Novels & Literature', 'Story Books', 'Fiction', 'Novels',
-                'Urdu Literature & Novels', 'General Fiction & Non-Fiction', 'History'
-            ].includes(cat) || subj.includes('history') || title.includes('novel') || title.includes('history') || title.includes('tareekh') || title.includes('story') || title.includes('alif laila');
-        });
-        if (novelItems.length > 0) {
-            novelsContainer.innerHTML = novelItems.slice(0, 8).map(item => createBookCardHtml(item)).join('');
-            if (novelsSection) novelsSection.classList.remove('hidden');
+        }
+        for (const item of rawKidsItems) {
+            const key = item.book?.isbn || `id-${item.id}`;
+            if (!seenIsbns.has(key)) {
+                kidsItems.push(item);
+                seenIsbns.add(key);
+            }
+        }
+
+        if (kidsSection) {
+            kidsSection.classList.remove('hidden');
+            kidsSection.style.removeProperty('display');
+        }
+        if (kidsItems.length > 0) {
+            kidsContainer.innerHTML = kidsItems.slice(0, 8).map(item => createBookCardHtml(item)).join('');
         } else {
-            if (novelsSection) novelsSection.classList.add('hidden');
+            kidsContainer.innerHTML = `<div class="col-span-full p-6 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-xs text-slate-500">No Kids &amp; Children books listed yet.</div>`;
         }
     }
 
-    // 4. Engineering & IT Textbooks
+    // 4. History
+    const historyContainer = document.getElementById('history-books-container') || document.getElementById('history-literature-container');
+    const historySection = document.getElementById('history-books-section');
+    if (historyContainer) {
+        const histItems = list.filter(isHistoryBookItem).sort((a, b) => {
+            const titleA = (a.book?.title || '').toLowerCase();
+            const titleB = (b.book?.title || '').toLowerCase();
+            if (titleA.includes('balochistan') && !titleB.includes('balochistan')) return -1;
+            if (!titleA.includes('balochistan') && titleB.includes('balochistan')) return 1;
+            return 0;
+        });
+        if (historySection) {
+            historySection.classList.remove('hidden');
+            historySection.style.removeProperty('display');
+        }
+        if (histItems.length > 0) {
+            historyContainer.innerHTML = histItems.slice(0, 8).map(item => createBookCardHtml(item)).join('');
+        } else {
+            historyContainer.innerHTML = `<div class="col-span-full p-6 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-xs text-slate-500">No History books listed yet.</div>`;
+        }
+    }
+
+    // 5. Fiction & Novels
+    const fictionContainer = document.getElementById('fiction-novels-container') || document.getElementById('novels-literature-container');
+    const fictionSection = document.getElementById('fiction-novels-section') || document.getElementById('novels-literature-section');
+    if (fictionContainer) {
+        const fictionItems = list.filter(isFictionNovelItem);
+        if (fictionSection) {
+            fictionSection.classList.remove('hidden');
+            fictionSection.style.removeProperty('display');
+        }
+        if (fictionItems.length > 0) {
+            fictionContainer.innerHTML = fictionItems.slice(0, 8).map(item => createBookCardHtml(item)).join('');
+        } else {
+            fictionContainer.innerHTML = `<div class="col-span-full p-6 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-xs text-slate-500">No Fiction &amp; Novels listed yet.</div>`;
+        }
+    }
+
+    // 6. Engineering & IT Textbooks
     const engContainer = document.getElementById('engineering-books-container');
     const engSection = document.getElementById('engineering-books-section');
     if (engContainer) {
-        const engItems = listings.filter(item => {
-            const cat = item.book?.category || '';
-            const title = (item.book?.title || '').toLowerCase();
-            const subj = (item.book?.subject || '').toLowerCase();
-            return ['Engineering & IT', 'Software Engineering', 'Computer Science & IT', 'Electrical & Mechanical Eng.'].includes(cat) ||
-                   title.includes('software') || title.includes('algorithm') || title.includes('operating system') ||
-                   title.includes('clean code') || title.includes('computer') || subj.includes('engineering') || subj.includes('computer');
-        });
+        const engItems = list.filter(isEngineeringBookItem);
         if (engItems.length > 0) {
             engContainer.innerHTML = engItems.slice(0, 8).map(item => createBookCardHtml(item)).join('');
             if (engSection) engSection.classList.remove('hidden');
@@ -849,34 +1015,19 @@ function renderShelves(listings) {
         }
     }
 
-    // 5. Medical & MBBS Textbooks
+    // 7. Medical & MBBS Textbooks
     const medicalContainer = document.getElementById('medical-books-grid') || document.getElementById('medical-books-container');
     const medicalSection = document.getElementById('medical-books-section');
     if (medicalContainer) {
-        const medItems = listings.filter(item => {
-            const cat = item.book?.category || item.category || '';
-            const title = (item.book?.title || item.title || '').toLowerCase();
-            const subj = (item.book?.subject || item.subject || '').toLowerCase();
-            const desc = (item.description || item.book?.description || '').toLowerCase();
-            return cat === 'Medical & MBBS' || cat === 'Medical & MBBS / BDS' || cat.includes('Medical') || cat.includes('MBBS') || cat.includes('BDS') ||
-                   title.includes('physiology') || title.includes('anatomy') || title.includes('pathology') || 
-                   title.includes('biochemistry') || title.includes('mdcat') || title.includes('mbbs') || 
-                   title.includes('guyton') || title.includes('snell') || title.includes('robbins') || 
-                   title.includes('chaurasia') || title.includes('harper') || 
-                   subj.includes('medical') || subj.includes('physiology') || subj.includes('anatomy') ||
-                   desc.includes('mbbs') || desc.includes('medical college') || desc.includes('mdcat');
-        });
+        const medItems = list.filter(isMedicalBookItem);
+        if (medicalSection) {
+            medicalSection.classList.remove('hidden');
+            medicalSection.style.removeProperty('display');
+        }
         if (medItems.length > 0) {
             medicalContainer.innerHTML = medItems.slice(0, 8).map(item => createBookCardHtml(item)).join('');
-            if (medicalSection) {
-                medicalSection.classList.remove('hidden');
-                medicalSection.style.removeProperty('display');
-            }
         } else {
-            if (medicalSection) {
-                medicalSection.classList.remove('hidden');
-                medicalSection.style.removeProperty('display');
-            }
+            medicalContainer.innerHTML = `<div class="col-span-full p-6 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-xs text-slate-500">No Medical &amp; MBBS books listed yet.</div>`;
         }
     }
 }
@@ -959,6 +1110,25 @@ function renderPtbShelf(listings, filterClass = 'all') {
     container.innerHTML = filtered.slice(0, 8).map(item => createBookCardHtml(item)).join('');
 }
 
+function setActiveShelfPill(shelfKey) {
+    const pills = document.querySelectorAll('#shelf-pills-bar .shelf-pill-btn');
+    pills.forEach(p => {
+        p.classList.remove('active', 'bg-blue-600', 'text-white', 'shadow-xs');
+        p.classList.add('bg-white');
+        if (p.id === 'shelf-pill-free_pdfs') {
+            p.classList.add('text-emerald-800', 'border-emerald-300');
+            p.classList.remove('text-slate-700', 'border-slate-200');
+        } else {
+            p.classList.add('text-slate-700', 'border-slate-200');
+        }
+    });
+    const activePill = document.getElementById(`shelf-pill-${shelfKey}`);
+    if (activePill) {
+        activePill.classList.add('active', 'bg-blue-600', 'text-white', 'shadow-xs');
+        activePill.classList.remove('bg-white', 'text-slate-700', 'text-emerald-800', 'border-slate-200', 'border-emerald-300');
+    }
+}
+
 function filterShelfSection(shelfKey) {
     const searchSection = document.getElementById('search-results-section');
     const searchGrid = document.getElementById('search-results-grid');
@@ -971,16 +1141,7 @@ function filterShelfSection(shelfKey) {
         if (clearBtn) clearBtn.classList.add('hidden');
     }
 
-    const pills = document.querySelectorAll('#shelf-pills-bar .shelf-pill-btn');
-    pills.forEach(p => {
-        p.classList.remove('active', 'bg-blue-600', 'text-white', 'shadow-xs');
-        p.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
-    });
-    const activePill = document.getElementById(`shelf-pill-${shelfKey}`);
-    if (activePill) {
-        activePill.classList.add('active', 'bg-blue-600', 'text-white', 'shadow-xs');
-        activePill.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
-    }
+    setActiveShelfPill(shelfKey);
 
     const allShelfSections = document.querySelectorAll('.shelf-section');
 
@@ -1024,36 +1185,31 @@ function filterShelfSection(shelfKey) {
         },
         medical: {
             label: 'Medical & MBBS',
-            fn: (item) => {
-                const cat = (item.book?.category || '').toLowerCase();
-                const title = (item.book?.title || '').toLowerCase();
-                const subj = (item.book?.subject || '').toLowerCase();
-                return cat.includes('medical') || cat.includes('mbbs') || title.includes('mbbs') || title.includes('mdcat') || title.includes('anatomy') || title.includes('physiology') || title.includes('pathology') || subj.includes('medical');
-            }
+            fn: isMedicalBookItem
         },
         engineering_it: {
             label: 'Engineering & IT',
-            fn: (item) => {
-                const cat = item.book?.category || '';
-                const title = (item.book?.title || '').toLowerCase();
-                const subj = (item.book?.subject || '').toLowerCase();
-                return ['Engineering & IT', 'Software Engineering', 'Computer Science & IT', 'Electrical & Mechanical Eng.'].includes(cat) ||
-                       title.includes('software') || title.includes('algorithm') || title.includes('operating system') || title.includes('clean code') || title.includes('computer') || subj.includes('engineering') || subj.includes('computer');
-            }
+            fn: isEngineeringBookItem
+        },
+        kids: {
+            label: 'Kids & Children',
+            fn: isKidsBookItem
+        },
+        history: {
+            label: 'History',
+            fn: isHistoryBookItem
+        },
+        fiction_novels: {
+            label: 'Fiction & Novels',
+            fn: isFictionNovelItem
         },
         novels_literature: {
-            label: 'Novels & Literature',
-            fn: (item) => {
-                const cat = item.book?.category || '';
-                const title = (item.book?.title || '').toLowerCase();
-                const subj = (item.book?.subject || '').toLowerCase();
-                return ['Novels & Literature', 'Story Books', 'Fiction', 'Novels', 'Urdu Literature & Novels', 'General Fiction & Non-Fiction', 'History'].includes(cat) ||
-                       subj.includes('history') || title.includes('novel') || title.includes('history') || title.includes('tareekh') || title.includes('story');
-            }
+            label: 'Fiction & Novels',
+            fn: isFictionNovelItem
         },
         free_pdfs: {
             label: 'Free Study PDFs',
-            fn: (item) => Boolean(item.is_free || parseFloat(item.price) === 0 || item.has_pdf || (item.book?.category === 'Free Study PDFs'))
+            fn: (item) => Boolean(parseFloat(item.price) === 0 || item.is_free || item.has_pdf)
         }
     };
 
@@ -5355,17 +5511,8 @@ function clearSearchAndFilters() {
     // Restore all default shelves cleanly
     document.querySelectorAll('.shelf-section').forEach(sec => sec.classList.remove('hidden'));
 
-    // Reset shelf pills to "All Shelves" active state if present
-    const pills = document.querySelectorAll('#shelf-pills-bar .shelf-pill-btn');
-    pills.forEach(p => {
-        p.classList.remove('active', 'bg-blue-600', 'text-white', 'shadow-xs');
-        p.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
-    });
-    const allPill = document.getElementById('shelf-pill-all');
-    if (allPill) {
-        allPill.classList.add('active', 'bg-blue-600', 'text-white', 'shadow-xs');
-        allPill.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
-    }
+    // Reset shelf pills to "All Books" active state if present
+    setActiveShelfPill('all');
 
     applyFilters(false);
 }
@@ -5573,6 +5720,9 @@ function updateAiPriceAdvisor() {
         'Federal Board': 400,
         'Sindh & KPK': 380,
         'Punjab Textbooks (Primary to FSc)': 350,
+        'Kids & Children': 350,
+        'History': 700,
+        'Fiction & Novels': 650,
         'Novels & Literature': 650,
         'Free Study PDFs': 0,
         'FSc / Matric / O & A Level': 550,
