@@ -3,6 +3,140 @@
  * Pakistan's Academic & Used Books Marketplace
  */
 
+const AUTH_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+
+function getStoredAuthToken() {
+    const raw = STATE.authToken || localStorage.getItem('bookzy_token') || localStorage.getItem('bookloop_token');
+    if (!raw || raw === 'null' || raw === 'undefined') return null;
+    const trimmed = String(raw).trim();
+    return trimmed || null;
+}
+
+function normalizePhoneHint(raw) {
+    if (!raw) return '';
+    let digits = String(raw).replace(/[^0-9]/g, '');
+    if (digits.startsWith('0092') && digits.length >= 13) digits = '0' + digits.slice(4);
+    else if (digits.startsWith('092') && digits.length >= 13) digits = '0' + digits.slice(3);
+    else if (digits.startsWith('92') && digits.length >= 12) digits = '0' + digits.slice(2);
+    else if (digits.length === 10 && digits.startsWith('3')) digits = '0' + digits;
+    else if (digits.length > 11 && digits.slice(-10).startsWith('3')) digits = '0' + digits.slice(-10);
+    return digits;
+}
+
+function savePersistentAuth(userObj, token) {
+    if (!userObj && !token) return;
+    localStorage.removeItem('bookzy_logged_out');
+    sessionStorage.setItem('bookzy_session_active', 'true');
+    localStorage.setItem('bookzy_auth_ts', String(Date.now()));
+    if (token && token !== 'null' && token !== 'undefined') {
+        const cleanTok = String(token).trim();
+        localStorage.setItem('bookzy_token', cleanTok);
+        localStorage.setItem('bookloop_token', cleanTok);
+        STATE.authToken = cleanTok;
+    }
+    if (userObj && typeof userObj === 'object') {
+        localStorage.setItem('bookzy_user', JSON.stringify(userObj));
+        if (userObj.id) {
+            localStorage.setItem('bb_user_id', String(userObj.id));
+        }
+        try {
+            const phoneKey = normalizePhoneHint(userObj.phone_number || userObj.phone || '');
+            if (phoneKey) {
+                const hints = JSON.parse(localStorage.getItem('bookzy_recovery_hints') || '{}');
+                hints[phoneKey] = {
+                    full_name: userObj.full_name || '',
+                    city: userObj.city || 'Islamabad'
+                };
+                localStorage.setItem('bookzy_recovery_hints', JSON.stringify(hints));
+            }
+        } catch (e) {}
+    }
+}
+
+function clearPersistentAuth() {
+    localStorage.removeItem('bookzy_token');
+    localStorage.removeItem('bookloop_token');
+    localStorage.removeItem('bb_user_id');
+    localStorage.removeItem('bookzy_user');
+    localStorage.removeItem('bookzy_auth_ts');
+    localStorage.removeItem('bookbazaar_admin_token');
+    sessionStorage.removeItem('bookzy_session_active');
+    STATE.authToken = null;
+}
+
+function getRecoveryHintsForIdentifier(ident) {
+    const phoneKey = normalizePhoneHint(ident);
+    let hintName = '';
+    let hintCity = '';
+    try {
+        const storedUserRaw = localStorage.getItem('bookzy_user');
+        if (storedUserRaw) {
+            const u = JSON.parse(storedUserRaw);
+            const uPhone = normalizePhoneHint(u.phone_number || u.phone || '');
+            if (!phoneKey || !uPhone || uPhone === phoneKey) {
+                hintName = u.full_name || '';
+                hintCity = u.city || '';
+            }
+        }
+        if ((!hintName || !hintCity) && phoneKey) {
+            const hints = JSON.parse(localStorage.getItem('bookzy_recovery_hints') || '{}');
+            if (hints[phoneKey]) {
+                hintName = hintName || hints[phoneKey].full_name || '';
+                hintCity = hintCity || hints[phoneKey].city || '';
+            }
+        }
+    } catch (e) {}
+    return { full_name: hintName, city: hintCity };
+}
+
+function restoreAuthFromStorage() {
+    const isExplicitlyLoggedOut = localStorage.getItem('bookzy_logged_out') === 'true';
+    if (isExplicitlyLoggedOut) {
+        STATE.currentUser = null;
+        STATE.authToken = null;
+        return false;
+    }
+
+    const authTsRaw = localStorage.getItem('bookzy_auth_ts');
+    if (authTsRaw) {
+        const authTs = Number(authTsRaw);
+        if (!Number.isNaN(authTs) && (Date.now() - authTs) > AUTH_TTL_MS) {
+            clearPersistentAuth();
+            STATE.currentUser = null;
+            return false;
+        }
+    }
+
+    const savedToken = getStoredAuthToken();
+    let storedUser = null;
+    try {
+        const rawUser = localStorage.getItem('bookzy_user');
+        if (rawUser) storedUser = JSON.parse(rawUser);
+    } catch (e) {
+        storedUser = null;
+    }
+
+    if (!savedToken && !storedUser) {
+        STATE.currentUser = null;
+        STATE.authToken = null;
+        return false;
+    }
+
+    if (savedToken) {
+        STATE.authToken = savedToken;
+        if (!localStorage.getItem('bookzy_token')) localStorage.setItem('bookzy_token', savedToken);
+        if (!localStorage.getItem('bookloop_token')) localStorage.setItem('bookloop_token', savedToken);
+    }
+    if (storedUser) {
+        STATE.currentUser = storedUser;
+    }
+    if (!authTsRaw) {
+        localStorage.setItem('bookzy_auth_ts', String(Date.now()));
+    }
+    sessionStorage.setItem('bookzy_session_active', 'true');
+    return Boolean(STATE.currentUser || STATE.authToken);
+}
+
 const STATE = {
     currentUser: null,
     allUsers: [],
@@ -17,7 +151,7 @@ const STATE = {
     favoritesOnly: false,
     ads: [],
     platformFee: 50.0,
-    authToken: localStorage.getItem('bookloop_token') || null,
+    authToken: localStorage.getItem('bookzy_token') || localStorage.getItem('bookloop_token') || null,
     activeListingForUnlock: null,
     currentScanResult: null,
     cameraStream: null,
@@ -43,9 +177,9 @@ function getCookie(name) {
 
 function getAuthHeaders(extra = {}) {
     const headers = { ...extra };
-    const token = STATE.authToken || localStorage.getItem('bookloop_token');
-    if (token && token !== 'null' && token !== 'undefined' && token.trim() !== '') {
-        headers['Authorization'] = `Token ${token.trim()}`;
+    const token = getStoredAuthToken();
+    if (token) {
+        headers['Authorization'] = `Token ${token}`;
     }
     const csrfToken = getCookie('csrftoken');
     if (csrfToken) {
@@ -163,6 +297,20 @@ function updateLiveClock() {
 document.addEventListener('DOMContentLoaded', async () => {
     updateLiveClock();
     setInterval(updateLiveClock, 1000);
+    // Ensure empty strips stay hidden by default on startup
+    const recentlyStrip = document.getElementById('recently-published-strip');
+    if (recentlyStrip) {
+        recentlyStrip.classList.add('hidden');
+        recentlyStrip.style.display = 'none';
+    }
+    const searchSec = document.getElementById('search-results-section');
+    if (searchSec) {
+        searchSec.classList.add('hidden');
+        searchSec.style.display = 'none';
+    }
+    // Immediately restore signed-in UI from localStorage (14-day window) before network fetches
+    restoreAuthFromStorage();
+    updateUserUI();
     initReaderProfile();
     await loadInitialData();
     setupEventListeners();
@@ -207,40 +355,30 @@ async function loadInitialData() {
         STATE.listings = STATE.allListings;
         STATE.ads = await adsRes.json();
 
-        // User session initialization (strictly from verified auth token)
-        const isExplicitlyLoggedOut = localStorage.getItem('bookzy_logged_out') === 'true';
-        const savedToken = localStorage.getItem('bookloop_token');
+        // User session initialization (14-day persistent localStorage + background sync)
+        const hasLocalAuth = restoreAuthFromStorage();
+        const savedToken = getStoredAuthToken();
 
-        if (isExplicitlyLoggedOut || !savedToken || savedToken === 'null' || savedToken === 'undefined') {
-            STATE.currentUser = null;
-            STATE.authToken = null;
-        } else {
-            STATE.authToken = savedToken;
+        if (hasLocalAuth && STATE.currentUser) {
+            updateUserUI();
+            updateReaderHeaderUI();
+        }
+
+        if (hasLocalAuth && savedToken) {
             try {
                 const meRes = await fetch('/api/auth/me/', {
                     headers: getAuthHeaders()
                 });
                 if (meRes.ok) {
                     STATE.currentUser = await meRes.json();
-                    localStorage.setItem('bookzy_user', JSON.stringify(STATE.currentUser));
-                    if (STATE.currentUser?.id) {
-                        localStorage.setItem('bb_user_id', STATE.currentUser.id);
-                    }
+                    savePersistentAuth(STATE.currentUser, savedToken);
                 } else {
-                    localStorage.removeItem('bookloop_token');
-                    localStorage.removeItem('bb_user_id');
-                    localStorage.removeItem('bookzy_user');
-                    STATE.currentUser = null;
-                    STATE.authToken = null;
+                    // Keep signed-in UI restored from localStorage across cold-starts / transient errors.
+                    // Only explicit Sign Out clears localStorage.
+                    console.warn("Session sync notice (keeping persistent session):", meRes.status);
                 }
             } catch (meErr) {
-                console.warn("Session refresh notice:", meErr);
-                try {
-                    const stored = localStorage.getItem('bookzy_user');
-                    STATE.currentUser = stored ? JSON.parse(stored) : null;
-                } catch (e) {
-                    STATE.currentUser = null;
-                }
+                console.warn("Session refresh notice (keeping persistent session):", meErr);
             }
         }
 
@@ -378,12 +516,8 @@ function closeUserDropdown() {
 // Single Clean Sign Out Handler
 function handleUserLogout() {
     STATE.currentUser = null;
-    localStorage.removeItem('bookloop_token');
-    localStorage.removeItem('bb_user_id');
-    localStorage.removeItem('bookzy_user');
-    localStorage.removeItem('bookbazaar_admin_token');
+    clearPersistentAuth();
     localStorage.setItem('bookzy_logged_out', 'true');
-    sessionStorage.removeItem('bookzy_session_active');
 
     closeUserDropdown();
     updateUserUI();
@@ -898,27 +1032,23 @@ function isMedicalBookItem(item) {
 function renderShelves(listings) {
     const list = Array.isArray(listings) ? listings : [];
 
-    // 1. Free Donated Books (Community Giveaway - Rs. 0) — ALWAYS visible at top
+    // 1. Free Donated Books (Community Giveaway - Rs. 0) — only visible when free books exist
     const freeContainer = document.getElementById('free-books-container');
     const freeSection = document.getElementById('free-books-section');
     if (freeContainer) {
         const freeItems = list.filter(item => Boolean(item.is_free || parseFloat(item.price) === 0));
-        if (freeSection) {
-            freeSection.classList.remove('hidden');
-            freeSection.style.removeProperty('display');
-        }
         if (freeItems.length > 0) {
+            if (freeSection) {
+                freeSection.classList.remove('hidden');
+                freeSection.style.removeProperty('display');
+            }
             freeContainer.innerHTML = freeItems.slice(0, 8).map(item => createBookCardHtml(item)).join('');
         } else {
-            freeContainer.innerHTML = `
-                <div class="col-span-full p-6 text-center bg-emerald-50/60 rounded-2xl border border-dashed border-emerald-300">
-                    <p class="text-xs font-bold text-emerald-900 mb-2">No free donated books listed at the moment — donate an old textbook or notes at Rs. 0 to help a student!</p>
-                    <button type="button" onclick="openSellSection(); setTimeout(() => { if (typeof toggleSellFreeDonation === 'function') toggleSellFreeDonation(true); }, 150);"
-                            class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold shadow-xs cursor-pointer transition-all">
-                        🎁 Donate a Book Free (Rs. 0)
-                    </button>
-                </div>
-            `;
+            if (freeSection) {
+                freeSection.classList.add('hidden');
+                freeSection.style.display = 'none';
+            }
+            freeContainer.innerHTML = '';
         }
     }
 
@@ -1191,10 +1321,21 @@ function filterShelfSection(shelfKey) {
     const allShelfSections = document.querySelectorAll('.shelf-section');
 
     if (shelfKey === 'all') {
-        if (searchSection) searchSection.classList.add('hidden');
+        if (searchSection) {
+            searchSection.classList.add('hidden');
+            searchSection.style.display = 'none';
+        }
+        const hasFreeBooks = (STATE.allListings && STATE.allListings.length ? STATE.allListings : STATE.listings || []).some(
+            item => Boolean(item.is_free || parseFloat(item.price) === 0)
+        );
         allShelfSections.forEach(sec => {
-            sec.classList.remove('hidden');
-            sec.style.removeProperty('display');
+            if (sec.id === 'free-books-section' && !hasFreeBooks) {
+                sec.classList.add('hidden');
+                sec.style.display = 'none';
+            } else {
+                sec.classList.remove('hidden');
+                sec.style.removeProperty('display');
+            }
         });
         return;
     }
@@ -1316,6 +1457,7 @@ function filterShelfSection(shelfKey) {
             `;
         }
         searchSection.classList.remove('hidden');
+        searchSection.style.display = 'block';
         searchSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 }
@@ -2735,12 +2877,8 @@ async function submitPaymentUnlock() {
         let data = await res.json();
 
         if (!res.ok && (res.status === 401 || res.status === 403) && (data?.detail === "Invalid token." || data?.error === "Invalid token.")) {
-            localStorage.removeItem('bookloop_token');
-            STATE.authToken = null;
-            STATE.currentUser = null;
-            updateUserUI();
             closeUnlockModal();
-            openAuthModal('login', 'Your session expired. Please sign in again to unlock seller contact.');
+            openAuthModal('login', 'Please re-confirm your sign-in to complete unlocking seller contact.');
             return;
         }
 
@@ -2786,7 +2924,7 @@ async function submitPaymentUnlock() {
                 const userRes = await fetch('/api/auth/me/', { headers: getAuthHeaders() });
                 if (userRes.ok) {
                     STATE.currentUser = await userRes.json();
-                    localStorage.setItem('bookzy_user', JSON.stringify(STATE.currentUser));
+                    savePersistentAuth(STATE.currentUser, getStoredAuthToken());
                 }
             } catch (e) {
                 console.warn("Background user refresh notice:", e);
@@ -3358,7 +3496,7 @@ async function cancelDealRefundPrompt(unlockId) {
         const meRes = await fetch('/api/auth/me/', { headers: getAuthHeaders() });
         if (meRes.ok) {
             STATE.currentUser = await meRes.json();
-            localStorage.setItem('bookzy_user', JSON.stringify(STATE.currentUser));
+            savePersistentAuth(STATE.currentUser, getStoredAuthToken());
         }
         updateUserUI();
     } catch (err) {
@@ -3669,6 +3807,8 @@ async function handleAuthLogin(e) {
         const headers = { 'Content-Type': 'application/json' };
         if (csrfToken) headers['X-CSRFToken'] = csrfToken;
 
+        const recoveryHints = getRecoveryHintsForIdentifier(cleanIdent || ident);
+
         const res = await fetch('/api/auth/login/', {
             method: 'POST',
             credentials: 'include',
@@ -3676,30 +3816,24 @@ async function handleAuthLogin(e) {
             body: JSON.stringify({
                 phone_or_username: cleanIdent,
                 raw_identifier: ident,
-                password: pass
+                password: pass,
+                full_name: recoveryHints.full_name || '',
+                city: recoveryHints.city || '',
+                recovery_hint: Boolean(recoveryHints.full_name || recoveryHints.city)
             })
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
-            localStorage.removeItem('bookzy_logged_out');
-            sessionStorage.setItem('bookzy_session_active', 'true');
             const token = data.token || (data.profile && data.profile.token);
-            if (token) {
-                localStorage.setItem('bookloop_token', token);
-                STATE.authToken = token;
-            }
             const userId = data.id || (data.profile && data.profile.id);
-            if (userId) {
-                localStorage.setItem('bb_user_id', userId);
-            }
             const userObj = data.profile || {
                 id: userId,
-                full_name: data.full_name || ident,
+                full_name: data.full_name || recoveryHints.full_name || ident,
                 phone_number: data.phone || '',
-                city: data.city || 'Islamabad',
+                city: data.city || recoveryHints.city || 'Islamabad',
                 wallet_balance: data.wallet_balance || '0.00'
             };
-            localStorage.setItem('bookzy_user', JSON.stringify(userObj));
+            savePersistentAuth(userObj, token);
             STATE.currentUser = userObj;
             if (!STATE.allUsers.some(u => u.id == userObj.id)) {
                 STATE.allUsers.unshift(userObj);
@@ -3796,17 +3930,8 @@ async function handleAuthRegister(e) {
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
-            localStorage.removeItem('bookzy_logged_out');
-            sessionStorage.setItem('bookzy_session_active', 'true');
             const token = data.token || (data.profile && data.profile.token);
-            if (token) {
-                localStorage.setItem('bookloop_token', token);
-                STATE.authToken = token;
-            }
             const userId = data.id || (data.profile && data.profile.id);
-            if (userId) {
-                localStorage.setItem('bb_user_id', userId);
-            }
             const userObj = data.profile || {
                 id: userId,
                 full_name: data.full_name || fullname,
@@ -3814,7 +3939,7 @@ async function handleAuthRegister(e) {
                 city: data.city || city,
                 wallet_balance: data.wallet_balance ?? '0.00'
             };
-            localStorage.setItem('bookzy_user', JSON.stringify(userObj));
+            savePersistentAuth(userObj, token);
             STATE.currentUser = userObj;
             if (!STATE.allUsers.some(u => u.id == userObj.id)) {
                 STATE.allUsers.unshift(userObj);
@@ -5199,6 +5324,7 @@ function displayRecentlyPublishedBook(listing) {
         </div>
     `;
     strip.classList.remove('hidden');
+    strip.style.display = 'block';
 
     switchTab('home');
 
@@ -5215,7 +5341,10 @@ window.displayRecentlyPublishedBook = displayRecentlyPublishedBook;
 
 function dismissRecentlyPublishedStrip() {
     const strip = document.getElementById('recently-published-strip');
-    if (strip) strip.classList.add('hidden');
+    if (strip) {
+        strip.classList.add('hidden');
+        strip.style.display = 'none';
+    }
 }
 window.dismissRecentlyPublishedStrip = dismissRecentlyPublishedStrip;
 
@@ -5494,7 +5623,10 @@ async function applyFilters(isImmediate = false) {
 
         if (hasFilter) {
             // Display top search results section
-            if (searchSection) searchSection.classList.remove('hidden');
+            if (searchSection) {
+                searchSection.classList.remove('hidden');
+                searchSection.style.display = 'block';
+            }
 
             // Hide default shelves so search results are prominent and uncluttered
             document.querySelectorAll('.shelf-section').forEach(sec => sec.classList.add('hidden'));
@@ -5544,9 +5676,21 @@ async function applyFilters(isImmediate = false) {
             // When no filter or search query is active, restore default shelves
             if (searchSection) {
                 searchSection.classList.add('hidden');
+                searchSection.style.display = 'none';
                 if (searchGrid) searchGrid.innerHTML = '';
             }
-            document.querySelectorAll('.shelf-section').forEach(sec => sec.classList.remove('hidden'));
+            const hasFreeBooks = (STATE.allListings && STATE.allListings.length ? STATE.allListings : data || []).some(
+                item => Boolean(item.is_free || parseFloat(item.price) === 0)
+            );
+            document.querySelectorAll('.shelf-section').forEach(sec => {
+                if (sec.id === 'free-books-section' && !hasFreeBooks) {
+                    sec.classList.add('hidden');
+                    sec.style.display = 'none';
+                } else {
+                    sec.classList.remove('hidden');
+                    sec.style.removeProperty('display');
+                }
+            });
         }
 
         if (feedTitle) {
@@ -5578,12 +5722,24 @@ function clearSearchAndFilters() {
     const searchSection = document.getElementById('search-results-section');
     if (searchSection) {
         searchSection.classList.add('hidden');
+        searchSection.style.display = 'none';
         const grid = document.getElementById('search-results-grid');
         if (grid) grid.innerHTML = '';
     }
 
-    // Restore all default shelves cleanly
-    document.querySelectorAll('.shelf-section').forEach(sec => sec.classList.remove('hidden'));
+    // Restore all default shelves cleanly (keeping free section hidden if 0 free books)
+    const hasFreeBooks = (STATE.allListings && STATE.allListings.length ? STATE.allListings : STATE.listings || []).some(
+        item => Boolean(item.is_free || parseFloat(item.price) === 0)
+    );
+    document.querySelectorAll('.shelf-section').forEach(sec => {
+        if (sec.id === 'free-books-section' && !hasFreeBooks) {
+            sec.classList.add('hidden');
+            sec.style.display = 'none';
+        } else {
+            sec.classList.remove('hidden');
+            sec.style.removeProperty('display');
+        }
+    });
 
     // Reset shelf pills to "All Books" active state if present
     setActiveShelfPill('all');
@@ -5880,7 +6036,7 @@ function getSavedReaderProfile() {
 
 function initReaderProfile() {
     const saved = getSavedReaderProfile();
-    const isSessionActive = sessionStorage.getItem('bookzy_session_active') || localStorage.getItem('bookloop_token');
+    const isSessionActive = sessionStorage.getItem('bookzy_session_active') || getStoredAuthToken();
 
     if (saved) {
         STATE.readerProfile = saved;
@@ -6099,33 +6255,32 @@ async function handleOnboardExistingLogin(e) {
         const headers = { 'Content-Type': 'application/json' };
         if (csrfToken) headers['X-CSRFToken'] = csrfToken;
 
+        const recoveryHints = getRecoveryHintsForIdentifier(ident);
+
         const res = await fetch('/api/auth/login/', {
             method: 'POST',
             credentials: 'include',
             headers: headers,
-            body: JSON.stringify({ phone_or_username: ident, password: pass })
+            body: JSON.stringify({
+                phone_or_username: ident,
+                password: pass,
+                full_name: recoveryHints.full_name || '',
+                city: recoveryHints.city || '',
+                recovery_hint: Boolean(recoveryHints.full_name || recoveryHints.city)
+            })
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
-            localStorage.removeItem('bookzy_logged_out');
-            sessionStorage.setItem('bookzy_session_active', 'true');
             const token = data.token || (data.profile && data.profile.token);
-            if (token) {
-                localStorage.setItem('bookloop_token', token);
-                STATE.authToken = token;
-            }
             const userId = data.id || (data.profile && data.profile.id);
-            if (userId) {
-                localStorage.setItem('bb_user_id', userId);
-            }
             const userObj = data.profile || {
                 id: userId,
-                full_name: data.full_name || ident,
+                full_name: data.full_name || recoveryHints.full_name || ident,
                 phone_number: data.phone || '',
-                city: data.city || 'Islamabad',
+                city: data.city || recoveryHints.city || 'Islamabad',
                 wallet_balance: data.wallet_balance || '0.00'
             };
-            localStorage.setItem('bookzy_user', JSON.stringify(userObj));
+            savePersistentAuth(userObj, token);
             STATE.currentUser = userObj;
             if (data.is_staff) {
                 localStorage.setItem('bookbazaar_admin_token', data.token);

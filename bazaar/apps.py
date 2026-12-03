@@ -99,6 +99,21 @@ def sync_admin_superuser(*args, **kwargs):
         logger.debug(f"Admin superuser sync notice: {e}")
 
 
+def sync_seeded_books(*args, **kwargs):
+    """Ensures the 6 authentic 9th-12th free study books and catalog are seeded after migrations."""
+    if any(cmd in sys.argv for cmd in ['makemigrations', 'collectstatic', 'test', 'pytest']):
+        return
+    try:
+        from django.db import connection
+        existing_tables = connection.introspection.table_names()
+        if 'bazaar_listing' not in existing_tables or 'bazaar_book' not in existing_tables:
+            return
+        from django.core.management import call_command
+        call_command('seed_real_books')
+    except Exception as e:
+        logger.debug(f"Seed real books post_migrate notice: {e}")
+
+
 class BazaarConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'bazaar'
@@ -109,5 +124,6 @@ class BazaarConfig(AppConfig):
             connection_created.connect(configure_sqlite_pragmas)
             # Register signal so admin password sync runs automatically after migrations
             post_migrate.connect(sync_admin_superuser, sender=self)
+            post_migrate.connect(sync_seeded_books, sender=self)
         except Exception as e:
             logger.debug(f"Signal registration notice: {e}")

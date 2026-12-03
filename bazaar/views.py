@@ -657,10 +657,19 @@ def login_user(request):
 
     # Check phone match first if phone candidates exist
     if candidate_phones:
-        phone_q = Q(phone_number__in=list(candidate_phones))
+        phone_q = Q(phone_number__in=list(candidate_phones)) | Q(phone_number__iexact=phone_or_user)
         if last10:
-            phone_q = phone_q | Q(phone_number__endswith=last10)
+            phone_q = (
+                phone_q |
+                Q(phone_number__endswith=last10) |
+                Q(phone_number__endswith=f"{last10[:3]}-{last10[3:]}")
+            )
         profile = UserProfile.objects.filter(phone_q).first()
+        if not profile and phone_clean and last10:
+            for cand_prof in UserProfile.objects.filter(phone_number__endswith=last10[-4:]):
+                if normalize_phone_number(cand_prof.phone_number) == phone_clean:
+                    profile = cand_prof
+                    break
 
     # If not found by phone, search by full_name, username, email, first_name
     if not profile:
@@ -698,6 +707,47 @@ def login_user(request):
     # If profile exists but profile.user was null
     if profile and not target_user:
         target_user = profile.user
+
+    # Seamless Account Recovery after ephemeral DB reset (e.g. Render free-tier container restart)
+    hint_full_name = str(data.get('full_name') or '').strip()
+    hint_city = str(data.get('city') or '').strip()
+    has_recovery_hint = bool(hint_full_name or hint_city or data.get('recovery_hint'))
+
+    if not target_user and phone_clean and len(phone_clean) == 11 and phone_clean.startswith('03') and len(password) >= 4 and has_recovery_hint:
+        try:
+            with transaction.atomic():
+                restored_name = hint_full_name or (profile.full_name if profile else '') or f"Student ({phone_clean[-4:]})"
+                restored_city = hint_city or (profile.city if profile else '') or 'Islamabad'
+                username = f"user_{phone_clean}"
+                if User.objects.filter(username__iexact=username).exists():
+                    username = f"user_{phone_clean}_{random.randint(100, 999)}"
+                target_user = User.objects.create_user(
+                    username=username,
+                    password=password,
+                    first_name=restored_name[:30]
+                )
+                if profile:
+                    profile.user = target_user
+                    if hint_full_name and not profile.full_name:
+                        profile.full_name = restored_name
+                    if hint_city and not profile.city:
+                        profile.city = restored_city
+                    profile.save()
+                else:
+                    profile, _ = UserProfile.objects.get_or_create(
+                        phone_number=phone_clean,
+                        defaults={
+                            'user': target_user,
+                            'full_name': restored_name[:150],
+                            'city': restored_city[:80],
+                            'campus_or_area': 'Main Campus',
+                            'user_type': 'student',
+                            'wallet_balance': Decimal('100.00')
+                        }
+                    )
+                logger.info(f"Seamless account recovery restored User & UserProfile for {phone_clean}")
+        except Exception as rec_err:
+            logger.warning(f"Seamless account recovery notice for {phone_clean}: {rec_err}")
 
     # If no account could be found across all identifiers
     if not target_user:

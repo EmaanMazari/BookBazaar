@@ -1509,6 +1509,16 @@ DEMO_USERS = [
 
 import sys
 
+REQUIRED_FREE_STUDY_ISBNS = {
+    '978-969-900001-1',
+    '978-969-900002-8',
+    '978-969-900003-5',
+    '978-969-900004-2',
+    '978-969-900005-9',
+    '978-969-900006-6',
+}
+
+
 def ensure_demo_listings(force=False):
     """
     Checks active listings in Bookzy AI.
@@ -1523,11 +1533,26 @@ def ensure_demo_listings(force=False):
 
     try:
         active_count = Listing.objects.filter(status='active').count()
-        missing_isbns = set(item['isbn'] for item in DEMO_TEXTBOOKS) - set(Listing.objects.filter(status='active').values_list('book__isbn', flat=True))
-        if not force and active_count >= len(DEMO_TEXTBOOKS) and not missing_isbns:
+        active_isbns = set(Listing.objects.filter(status='active').values_list('book__isbn', flat=True))
+        missing_isbns = set(item['isbn'] for item in DEMO_TEXTBOOKS) - active_isbns
+        active_free_isbns = set(
+            Listing.objects.filter(status='active', is_free=True, book__isbn__in=REQUIRED_FREE_STUDY_ISBNS)
+            .values_list('book__isbn', flat=True)
+        )
+        missing_free_isbns = REQUIRED_FREE_STUDY_ISBNS - active_free_isbns
+
+        if not force and active_count >= len(DEMO_TEXTBOOKS) and not missing_isbns and not missing_free_isbns:
             return active_count
 
-        logger.info(f"Bookzy AI auto-seed triggered: active listings count ({active_count}) / missing ({len(missing_isbns)}).")
+        if not force and active_count >= len(DEMO_TEXTBOOKS) and not missing_isbns and missing_free_isbns:
+            try:
+                from django.core.management import call_command
+                call_command('seed_real_books')
+                return Listing.objects.filter(status='active').count()
+            except Exception as free_seed_err:
+                logger.warning(f"Free study books auto-seed notice: {free_seed_err}")
+
+        logger.info(f"Bookzy AI auto-seed triggered: active listings count ({active_count}) / missing ({len(missing_isbns)}) / missing_free ({len(missing_free_isbns)}).")
 
         # 1. Platform Settings
         setting, _ = PlatformSetting.objects.get_or_create(id=1)
@@ -1697,6 +1722,12 @@ def ensure_demo_listings(force=False):
                         pass
         except Exception:
             pass
+
+        try:
+            from django.core.management import call_command
+            call_command('seed_real_books')
+        except Exception as seed_real_err:
+            logger.warning(f"seed_real_books invocation notice: {seed_real_err}")
 
         final_count = Listing.objects.filter(status='active').count()
         logger.info(f"Bookzy AI auto-seed completed successfully. Active listings: {final_count}")
