@@ -6411,18 +6411,18 @@ const COMPLIANCE_CONTENT = {
                     </h4>
                     <p class="text-[11px] text-slate-600">We are here to assist Pakistani students, teachers, institutions, and merchant partners.</p>
                 </div>
-                <div class="space-y-2 text-xs">
-                    <div class="flex items-center gap-2">
-                        <i class="fa-solid fa-envelope text-blue-600 w-4"></i>
-                        <span>Email: <a href="mailto:support@bookzyai.pk" class="text-blue-700 font-bold hover:underline">support@bookzyai.pk</a></span>
+                <div class="space-y-2.5 text-xs">
+                    <div class="flex items-start gap-2.5">
+                        <i class="fa-solid fa-envelope text-blue-600 w-4 mt-0.5"></i>
+                        <span><strong>Official Support &amp; Copyright/DMCA Email:</strong> <a href="mailto:support@bookzyai.pk" class="text-blue-700 font-bold hover:underline">support@bookzyai.pk</a></span>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <i class="fa-solid fa-clock text-amber-600 w-4"></i>
-                        <span>Support Hours: Monday – Saturday, 9:00 AM – 8:00 PM PKT</span>
+                    <div class="flex items-start gap-2.5">
+                        <i class="fa-solid fa-location-dot text-rose-600 w-4 mt-0.5"></i>
+                        <span><strong>Campus / City Location:</strong> Software Engineering Bahawalpur, Pakistan</span>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <i class="fa-solid fa-location-dot text-rose-600 w-4"></i>
-                        <span>Location: Islamabad & Lahore, Pakistan</span>
+                    <div class="flex items-start gap-2.5">
+                        <i class="fa-solid fa-clock text-amber-600 w-4 mt-0.5"></i>
+                        <span><strong>Response Time:</strong> Within 24 hours</span>
                     </div>
                 </div>
             </div>
