@@ -416,7 +416,6 @@ function updateUserUI() {
     const dropBal = document.getElementById('dropdown-user-balance');
     const profileName = document.getElementById('profile-tab-name');
     const profilePhone = document.getElementById('profile-tab-phone');
-    const profileAuthCard = document.getElementById('profile-account-auth-card');
     const userMenuContainer = document.getElementById('user-menu-container');
 
     if (!STATE.currentUser) {
@@ -428,10 +427,6 @@ function updateUserUI() {
         if (dropBal) dropBal.textContent = 'Rs. 0';
         if (profileName) profileName.textContent = 'Your Account';
         if (profilePhone) profilePhone.textContent = '';
-        if (profileAuthCard) {
-            profileAuthCard.style.display = '';
-            profileAuthCard.classList.remove('hidden');
-        }
         if (topWalletPill) topWalletPill.classList.add('hidden');
         if (headerMyAccountBtn) headerMyAccountBtn.classList.add('hidden');
         if (mobileMyAccountBtn) mobileMyAccountBtn.classList.add('hidden');
@@ -440,11 +435,6 @@ function updateUserUI() {
             topSignOutBtn.classList.remove('flex');
         }
         return;
-    }
-
-    if (profileAuthCard) {
-        profileAuthCard.style.display = 'none';
-        profileAuthCard.classList.add('hidden');
     }
 
     const userDisplayName = STATE.currentUser.full_name || 'My Account';
