@@ -301,12 +301,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const recentlyStrip = document.getElementById('recently-published-strip');
     if (recentlyStrip) {
         recentlyStrip.classList.add('hidden');
-        recentlyStrip.style.display = 'none';
+        recentlyStrip.style.setProperty('display', 'none', 'important');
     }
     const searchSec = document.getElementById('search-results-section');
     if (searchSec) {
         searchSec.classList.add('hidden');
-        searchSec.style.display = 'none';
+        searchSec.style.setProperty('display', 'none', 'important');
     }
     // Immediately restore signed-in UI from localStorage (14-day window) before network fetches
     restoreAuthFromStorage();
@@ -1032,7 +1032,7 @@ function renderShelves(listings) {
                 freeSection.classList.remove('hidden');
                 freeSection.style.removeProperty('display');
             }
-            freeContainer.innerHTML = freeItems.slice(0, 8).map(item => createBookCardHtml(item)).join('');
+            freeContainer.innerHTML = freeItems.slice(0, 12).map(item => createBookCardHtml(item)).join('');
         } else {
             if (freeSection) {
                 freeSection.classList.add('hidden');
@@ -1313,7 +1313,8 @@ function filterShelfSection(shelfKey) {
     if (shelfKey === 'all') {
         if (searchSection) {
             searchSection.classList.add('hidden');
-            searchSection.style.display = 'none';
+            searchSection.style.setProperty('display', 'none', 'important');
+            if (searchGrid) searchGrid.innerHTML = '';
         }
         const hasFreeBooks = (STATE.allListings && STATE.allListings.length ? STATE.allListings : STATE.listings || []).some(
             item => Boolean(item.is_free || parseFloat(item.price) === 0)
@@ -1447,7 +1448,7 @@ function filterShelfSection(shelfKey) {
             `;
         }
         searchSection.classList.remove('hidden');
-        searchSection.style.display = 'block';
+        searchSection.style.removeProperty('display');
         searchSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 }
@@ -5314,7 +5315,7 @@ function displayRecentlyPublishedBook(listing) {
         </div>
     `;
     strip.classList.remove('hidden');
-    strip.style.display = 'block';
+    strip.style.removeProperty('display');
 
     switchTab('home');
 
@@ -5333,7 +5334,9 @@ function dismissRecentlyPublishedStrip() {
     const strip = document.getElementById('recently-published-strip');
     if (strip) {
         strip.classList.add('hidden');
-        strip.style.display = 'none';
+        strip.style.setProperty('display', 'none', 'important');
+        const container = document.getElementById('recently-published-card-container');
+        if (container) container.innerHTML = '';
     }
 }
 window.dismissRecentlyPublishedStrip = dismissRecentlyPublishedStrip;
@@ -5615,7 +5618,7 @@ async function applyFilters(isImmediate = false) {
             // Display top search results section
             if (searchSection) {
                 searchSection.classList.remove('hidden');
-                searchSection.style.display = 'block';
+                searchSection.style.removeProperty('display');
             }
 
             // Hide default shelves so search results are prominent and uncluttered
@@ -5666,7 +5669,7 @@ async function applyFilters(isImmediate = false) {
             // When no filter or search query is active, restore default shelves
             if (searchSection) {
                 searchSection.classList.add('hidden');
-                searchSection.style.display = 'none';
+                searchSection.style.setProperty('display', 'none', 'important');
                 if (searchGrid) searchGrid.innerHTML = '';
             }
             const hasFreeBooks = (STATE.allListings && STATE.allListings.length ? STATE.allListings : data || []).some(
@@ -5712,7 +5715,7 @@ function clearSearchAndFilters() {
     const searchSection = document.getElementById('search-results-section');
     if (searchSection) {
         searchSection.classList.add('hidden');
-        searchSection.style.display = 'none';
+        searchSection.style.setProperty('display', 'none', 'important');
         const grid = document.getElementById('search-results-grid');
         if (grid) grid.innerHTML = '';
     }

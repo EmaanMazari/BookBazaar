@@ -234,13 +234,13 @@ main,
     box-sizing: border-box !important;
 }
 
-/* Ensure every section inside main spans full width and centers cleanly */
-main section,
-#app-shell section,
-#app-wrapper section,
-#phone-frame section,
-section.tab-page,
-.shelf-section {
+/* Ensure every visible section inside main spans full width and centers cleanly */
+main section:not(.hidden):not([style*="display: none"]):not([style*="display:none"]),
+#app-shell section:not(.hidden):not([style*="display: none"]):not([style*="display:none"]),
+#app-wrapper section:not(.hidden):not([style*="display: none"]):not([style*="display:none"]),
+#phone-frame section:not(.hidden):not([style*="display: none"]):not([style*="display:none"]),
+section.tab-page:not(.hidden):not([style*="display: none"]):not([style*="display:none"]),
+.shelf-section:not(.hidden):not([style*="display: none"]):not([style*="display:none"]) {
     width: 100% !important;
     max-width: 1200px !important;
     margin-left: auto !important;
@@ -248,6 +248,17 @@ section.tab-page,
     box-sizing: border-box !important;
     display: flex !important;
     flex-direction: column !important;
+}
+
+#app-shell section.hidden,
+#app-wrapper section.hidden,
+#phone-frame section.hidden,
+main section.hidden,
+section.tab-page.hidden,
+.shelf-section.hidden,
+.tab-page.hidden,
+.hidden {
+    display: none !important;
 }
 
 /* Redundant sub-header removal safeguard */

@@ -118,6 +118,78 @@ def _get_curriculum_data(title: str, subject: str, category: str, grade: str):
             ("Q3: Change into indirect: He said, 'I am reading a novel.'", "A) He said he reads a novel", "B) He said that he was reading a novel", "C) He told he is reading", "D) He asked if he read", "Answer: B (Present continuous shifts to past continuous with conjunction 'that')"),
             ("Q4: Which poetic device is used in 'The wind whispered through the dark trees'?", "A) Metaphor", "B) Personification", "C) Alliteration", "D) Hyperbole", "Answer: B (Giving human attribute 'whispered' to non-human wind is personification)"),
         ]
+    elif ('computer science' in comb or 'algorithms' in comb or 'html' in comb or 'programming' in comb):
+        toc = [
+            ("Unit 1: Problem Solving, Flowcharts & Algorithms", "Problem Analysis, Algorithm Design, Flowchart Symbols, Trace Tables & Dry Run", "Page 4"),
+            ("Unit 2: Binary System, ASCII & Data Representation", "Decimal, Binary, Hexadecimal Conversions, Memory Units & Boolean Logic", "Page 22"),
+            ("Unit 3: Computer Networks & Communication Protocols", "LAN/WAN Topologies, TCP/IP Model, HTTP/HTTPS, IP Addressing & Routing", "Page 42"),
+            ("Unit 4: Data Security, Privacy & Cyber Ethics", "Encryption, Substitution Ciphers, Passwords, Phishing & Copyright Laws", "Page 62"),
+            ("Unit 5: Designing Websites with HTML5", "Document Structure, Headings, Lists, Hyperlinks, Images & HTML Tables", "Page 82"),
+            ("Unit 6: Introduction to C Programming", "Variables, Data Types, printf/scanf, Arithmetic & Relational Operators", "Page 104"),
+            ("Unit 7: Conditional Logic & Loop Structures in C", "if-else Statements, switch-case, for Loop, while Loop & Nested Loops", "Page 126"),
+            ("Unit 8: Arrays & User-Defined Functions", "1D Arrays, String Handling, Function Prototypes, Arguments & Return Values", "Page 148"),
+        ]
+        notes = [
+            ("Algorithm vs Flowchart", "Algorithm: finite step-by-step text procedure | Flowchart: visual diagram using oval (Start/Stop), parallelogram (I/O), diamond (Decision)"),
+            ("Binary & Hexadecimal Conversion", "1 Byte = 8 Bits | 1 KB = 1024 Bytes | Binary 1010 = Decimal 10 = Hex A | AND, OR, NOT Truth Tables"),
+            ("Essential HTML5 Tags", "<!DOCTYPE html>, <html>, <head>, <body>, <h1>-<h6>, <p>, <a href='...'>, <img src='...'>, <table><tr><td>"),
+            ("C Language Program Structure", "#include <stdio.h> | int main() { int a = 5; printf(\"%d\", a); return 0; } | Format specifiers: %d, %f, %c"),
+            ("Loops & Arrays Syntax", "for(int i=0; i<5; i++) { ... } | Array declaration: int marks[5] = {85, 90, 78, 92, 88}; (0-based index)"),
+        ]
+        mcqs = [
+            ("Q1: Which flowchart symbol is used to represent a decision or condition?", "A) Rectangle", "B) Oval", "C) Diamond", "D) Parallelogram", "Answer: C (Diamond shape represents Yes/No branching decisions)"),
+            ("Q2: In C programming, which format specifier is used for integer values?", "A) %f", "B) %c", "C) %d", "D) %s", "Answer: C (%d prints and scans signed decimal integers)"),
+            ("Q3: Which HTML tag is used to create a clickable hyperlink?", "A) <link>", "B) <a>", "C) <href>", "D) <url>", "Answer: B (The anchor tag <a href='...'> defines a hyperlink)"),
+            ("Q4: How many bits are equal to 1 Byte in computer memory?", "A) 4 bits", "B) 8 bits", "C) 16 bits", "D) 32 bits", "Answer: B (1 Byte = 8 bits; 1 Nibble = 4 bits)"),
+        ]
+    elif ('pakistan studies' in comb or 'pak studies' in comb or 'timeline guide' in comb):
+        toc = [
+            ("Chapter 1: Genesis & Ideology of Pakistan", "Two-Nation Theory, Allama Iqbal's 1930 Allahabad Address, Quaid-e-Azam's Principles", "Page 4"),
+            ("Chapter 2: Constitutional Struggle (1857 - 1947)", "Aligarh Movement, Partition of Bengal 1905, Lucknow Pact 1916, Lahore Resolution 1940", "Page 24"),
+            ("Chapter 3: Early Challenges & Administrative Setup", "Refugee Rehabilitation, Kashmir Dispute, Indus Waters Treaty 1960 & Objective Resolution", "Page 48"),
+            ("Chapter 4: Constitutional History (1956, 1962 & 1973)", "Islamic Provisions, Federal Parliamentary System, Fundamental Rights & Amendments", "Page 70"),
+            ("Chapter 5: Geography & Natural Resources of Pakistan", "Topography, Climate Zones, Rivers, Glaciers, Agriculture & Mineral Reserves", "Page 94"),
+            ("Chapter 6: Economic Planning & Industrial Growth", "CPEC Infrastructure, Energy Sector, GDP Pillars, Exports & Agricultural Reforms", "Page 116"),
+            ("Chapter 7: Foreign Policy & Global Relations", "Relations with China, Saudi Arabia, Turkey, OIC, UN Peacekeeping & SAARC", "Page 138"),
+            ("Chapter 8: High-Yield Chronological Timeline & Short Qs", "1857 to 1973 Master Chronology + 50 Board Exam Short Questions & Keys", "Page 158"),
+        ]
+        notes = [
+            ("Core Pillars of Ideology of Pakistan", "Grounded in Islamic sovereignty, social justice, equality, democracy, and protection of minority rights (Aug 11, 1947 address)"),
+            ("Key Historical Timeline (1906 - 1947)", "1906: All-India Muslim League | 1929: Jinnah's 14 Points | 23 Mar 1940: Lahore Resolution | 14 Aug 1947: Independence"),
+            ("Objectives Resolution (12 March 1949)", "Sovereignty over the entire universe belongs to Almighty Allah; state exercises authority as a sacred trust via elected representatives"),
+            ("1973 Constitution Key Features", "Bicameral Parliament (National Assembly + Senate), Parliamentary Democracy, Urdu as National Language, Islamic Council"),
+            ("Indus Waters Treaty (1960)", "Brokered by World Bank: Western Rivers (Indus, Jhelum, Chenab) allocated to Pakistan; Eastern Rivers to India"),
+        ]
+        mcqs = [
+            ("Q1: Allama Muhammad Iqbal delivered his famous Allahabad Address in:", "A) 1928", "B) 1930", "C) 1935", "D) 1940", "Answer: B (December 1930, envisioning a consolidated Muslim state in NW India)"),
+            ("Q2: On which date was the historic Lahore (Pakistan) Resolution passed?", "A) 14 August 1947", "B) 23 March 1940", "C) 12 March 1949", "D) 3 June 1947", "Answer: B (23 March 1940 at Minto Park, Lahore)"),
+            ("Q3: When was the Constitution of the Islamic Republic of Pakistan 1973 enforced?", "A) 23 March 1956", "B) 8 June 1962", "C) 14 August 1973", "D) 12 March 1949", "Answer: C (Enforced on 14 August 1973 under consensus of all parties)"),
+            ("Q4: Which three rivers were allocated to Pakistan under the Indus Waters Treaty 1960?", "A) Ravi, Sutlej, Beas", "B) Indus, Jhelum, Chenab", "C) Indus, Ravi, Kabul", "D) Jhelum, Sutlej, Chenab", "Answer: B (Indus, Jhelum, and Chenab are the three western rivers)"),
+        ]
+    elif ('islamiat' in comb or 'hadith' in comb or 'selected verses' in comb):
+        toc = [
+            ("Part 1: Selected Quranic Verses (Surah Al-Anfal & Al-Ahzab)", "Arabic Text Reference, Word-by-Word Meaning, Contextual Tafseer & Moral Lessons", "Page 4"),
+            ("Part 2: Selected Ahadith-e-Nabawi (S.A.W) (Hadith 1 - 10)", "Authentic Narration, Translation, Practical Application & Short Exam Answers", "Page 26"),
+            ("Part 3: Tauheed, Risalat & Pillars of Islam", "Oneness of Allah, Finality of Prophethood, Salah, Zakat, Sawm & Hajj", "Page 50"),
+            ("Part 4: Seerat-un-Nabi (S.A.W) — Makkah & Madinah Eras", "Patience in Adversity, Charter of Madinah, Treaty of Hudaibiyah, Conquest of Makkah", "Page 74"),
+            ("Part 5: Rights of Citizens, Parents & Neighbors (Huqooq-ul-Ibad)", "Respect for Parents, Kinship, Truthfulness, Fulfillment of Promises & Justice", "Page 98"),
+            ("Part 6: Dignity of Labor & Halal Earning", "Self-Reliance, Honesty in Trade, Prohibition of Bribery & Social Welfare", "Page 120"),
+            ("Part 7: Quranic Compilation & Preservation History", "Revelation, Scribes of Wahi, Compilation under Hazrat Abu Bakr & Hazrat Usman (R.A)", "Page 140"),
+            ("Part 8: Board Pattern Short Questions & Solved MCQs", "Complete Matric Board Paper Pattern, Ayat/Hadith Marking Scheme & Keys", "Page 158"),
+        ]
+        notes = [
+            ("Surah Al-Anfal Core Themes", "Attributes of true believers (hearts tremble at Allah's remembrance, trust in Allah, establish Salah, spend in His way), Unity & Taqwa"),
+            ("Hadith on Seeking Knowledge", "'Seeking knowledge is obligatory upon every Muslim.' Knowledge must be paired with humility, sincerity, and beneficial action."),
+            ("Hadith on Best of People", "'The best among you are those who learn the Quran and teach it.' Highlights preserving and practicing Quranic guidance."),
+            ("Treaty of Hudaibiyah (6 AH)", "Described in the Quran as Fath-un-Mubeen (Clear Victory); demonstrated strategic patience, diplomacy, and peace."),
+            ("Social Ethics & Huqooq-ul-Ibad", "Islam emphasizes fulfilling covenants, returning trusts (Amanah), kindness to parents, and fair treatment in marketplace trade."),
+        ]
+        mcqs = [
+            ("Q1: Which treaty is referred to in the Holy Quran as 'Fath-un-Mubeen' (A Clear Victory)?", "A) Charter of Madinah", "B) Treaty of Hudaibiyah", "C) Battle of Badr", "D) Farewell Sermon", "Answer: B (Treaty of Hudaibiyah in 6 AH opened the path for peaceful spread of Islam)"),
+            ("Q2: During whose Caliphate were standardized copies of the Holy Quran compiled and distributed?", "A) Hazrat Umar (R.A)", "B) Hazrat Usman (R.A)", "C) Hazrat Ali (R.A)", "D) Hazrat Zaid (R.A)", "Answer: B (Hazrat Usman Ghani R.A standardized and distributed official mushafs)"),
+            ("Q3: Which pillar of Islam is termed a shield against sins and develops Taqwa?", "A) Zakat", "B) Sawm (Fasting)", "C) Hajj", "D) Jihad", "Answer: B (Fasting in Ramadan builds self-restraint and Taqwa)"),
+            ("Q4: Who was appointed head scribe for compiling the Quran under Hazrat Abu Bakr (R.A)?", "A) Hazrat Abdullah bin Masood", "B) Hazrat Zaid bin Thabit (R.A)", "C) Hazrat Muaz bin Jabal", "D) Hazrat Bilal (R.A)", "Answer: B (Hazrat Zaid bin Thabit R.A led the compilation committee)"),
+        ]
     elif ('bio' in comb or 'diagram' in comb or 'fsc part-1' in comb):
         toc = [
             ("Unit 1: Introduction to Biology & Scientific Method", "Levels of Biological Organization, Biological Control, Cloning & Hydroponics", "Page 5"),

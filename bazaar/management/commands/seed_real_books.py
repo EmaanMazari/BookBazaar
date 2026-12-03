@@ -430,6 +430,60 @@ class Command(BaseCommand):
                     'pickup': 'Digital Soft Copy (Direct Instant Download)',
                     'desc': 'Comprehensive study notes on electrostatics, electromagnetism, electromagnetic induction, alternating currents, electronics, and quantum modern physics. Free PDF.',
                     'image': 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=400'
+                },
+                {
+                    'isbn': '978-969-900007-3',
+                    'title': '9th & 10th Class Computer Science (PTB) — Programming, Algorithms & HTML Notes (Free PDF)',
+                    'author': 'Prof. Dr. Naveed Akhtar & PCTB Curriculum Wing',
+                    'publisher': 'Punjab Curriculum & Textbook Board (PCTB) / Bookzy AI Welfare',
+                    'category': 'Textbooks',
+                    'subject': 'Computer Science',
+                    'education_board': 'Punjab Board',
+                    'grade_class': 'Matric (9th - 10th)',
+                    'price': Decimal('0.00'),
+                    'is_free': True,
+                    'condition': 'Like New',
+                    'seller': sellers['seller_ali_lhr'],
+                    'city': 'Lahore',
+                    'pickup': 'Digital Soft Copy (Direct Instant Download)',
+                    'desc': 'Complete PTB 9th & 10th Computer Science study notes covering problem solving, flowcharts, binary systems, Boolean logic, C programming, loops, arrays, and HTML5 web tags. Free PDF.',
+                    'image': 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=400'
+                },
+                {
+                    'isbn': '978-969-900008-0',
+                    'title': '11th & 12th Class Pakistan Studies (PTB) — Board Short Questions & Timeline Guide (Free PDF)',
+                    'author': 'Prof. Ikram Rabbani & PCTB Editorial Board',
+                    'publisher': 'Punjab Curriculum & Textbook Board (PCTB) / Bookzy AI Welfare',
+                    'category': 'Textbooks',
+                    'subject': 'Pakistan Studies',
+                    'education_board': 'Punjab Board',
+                    'grade_class': 'Intermediate (FSc / ICS)',
+                    'price': Decimal('0.00'),
+                    'is_free': True,
+                    'condition': 'Like New',
+                    'seller': sellers['seller_fatima_isb'],
+                    'city': 'Islamabad',
+                    'pickup': 'Digital Soft Copy (Direct Instant Download)',
+                    'desc': 'High-yield board short questions, chronological historical timeline (1857-1973), Ideology of Pakistan, constitutional development, and geography notes for 11th & 12th Class Pakistan Studies. Free PDF.',
+                    'image': 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?w=400'
+                },
+                {
+                    'isbn': '978-969-900009-7',
+                    'title': '9th & 10th Class Islamiat Lazmi (PTB) — Selected Verses, Hadith & Solved Notes (Free PDF)',
+                    'author': 'Dr. Hafiz Muhammad Zubair & PCTB Curriculum Wing',
+                    'publisher': 'Punjab Curriculum & Textbook Board (PCTB) / Bookzy AI Welfare',
+                    'category': 'Textbooks',
+                    'subject': 'Islamiat',
+                    'education_board': 'Punjab Board',
+                    'grade_class': 'Matric (9th - 10th)',
+                    'price': Decimal('0.00'),
+                    'is_free': True,
+                    'condition': 'Like New',
+                    'seller': sellers['seller_hamza_mux'],
+                    'city': 'Multan',
+                    'pickup': 'Digital Soft Copy (Direct Instant Download)',
+                    'desc': 'Solved board notes for 9th & 10th Class Islamiat Lazmi (PTB) including selected Quranic verses, Ahadith with explanation, Seerat-un-Nabi (S.A.W), and short board questions. Free PDF.',
+                    'image': 'https://images.unsplash.com/photo-1585036156171-384164a8c675?w=400'
                 }
             ]
 
@@ -443,6 +497,9 @@ class Command(BaseCommand):
                 '978-969-900004-2',
                 '978-969-900005-9',
                 '978-969-900006-6',
+                '978-969-900007-3',
+                '978-969-900008-0',
+                '978-969-900009-7',
             }
             try:
                 # Remove old dummy free listings (Bachon Ki Kahaniyan, Peer-e-Kamil Free, General Science Class 4, Class 5 English, etc.)
