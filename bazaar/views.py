@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse, HttpResponse, FileResponse
+from django.views.decorators.csrf import csrf_exempt
 from django.utils.text import slugify
 from django.utils import timezone
 from django.db import transaction, OperationalError
@@ -379,6 +380,26 @@ def service_worker_view(request):
         return response
     except Exception as e:
         return HttpResponse("// SW not found", content_type='application/javascript', status=404)
+
+
+@csrf_exempt
+def assetlinks_view(request):
+    """Serve Google Play Trusted Web Activity (TWA) Digital Asset Links JSON."""
+    data = [
+        {
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+                "namespace": "android_app",
+                "package_name": "pk.bookzyai.app",
+                "sha256_cert_fingerprints": [
+                    "85:EC:5D:00:64:06:6D:9C:51:5F:3F:1B:26:A4:AB:C8:4E:D8:BE:A9:9E:3F:00:92:22:33:FD:73:2D:6E:AB:01"
+                ],
+            },
+        }
+    ]
+    response = JsonResponse(data, safe=False, json_dumps_params={"indent": 2})
+    response["Cache-Control"] = "public, max-age=3600"
+    return response
 
 
 def admin_view(request):

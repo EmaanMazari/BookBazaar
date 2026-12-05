@@ -26,6 +26,7 @@ urlpatterns = [
     # PWA Web App Manifest & Service Worker (Android App Packaging)
     path('manifest.json', views.manifest_view, name='manifest_json'),
     path('sw.js', views.service_worker_view, name='service_worker'),
+    path('.well-known/assetlinks.json', views.assetlinks_view, name='assetlinks_json'),
 
     # Auth & Profile APIs (Phase 1 & Phase 2)
     path('api/auth/register/', views.register_user, name='api_register'),
