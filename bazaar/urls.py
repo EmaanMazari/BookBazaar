@@ -15,6 +15,7 @@ urlpatterns = [
     # Public Compliance & Legal Pages (Google AdSense & Payment Gateways)
     path('about/', views.about_view, name='about'),
     path('privacy-policy/', views.privacy_policy_view, name='privacy_policy'),
+    path('privacy/', views.privacy_policy_view, name='privacy'),
     path('terms/', views.terms_view, name='terms'),
     path('refund-policy/', views.refund_policy_view, name='refund_policy'),
     path('contact/', views.contact_view, name='contact'),

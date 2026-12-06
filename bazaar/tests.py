@@ -289,3 +289,9 @@ class AuthPersistenceAndPhoneNormalizationTests(TestCase):
         self.assertGreaterEqual(expiry_age, 60 * 60 * 24 * 30 - 10)
         self.assertLessEqual(expiry_age, 60 * 60 * 24 * 30)
 
+    def test_compliance_pages_and_privacy_alias(self):
+        """Verify /privacy/, /privacy-policy/, /terms/, and /contact/ all return HTTP 200"""
+        for path in ['/privacy/', '/privacy-policy/', '/terms/', '/contact/', '/about/', '/refund-policy/']:
+            res = self.client.get(path)
+            self.assertEqual(res.status_code, 200, f"Expected 200 for {path}, got {res.status_code}")
+
