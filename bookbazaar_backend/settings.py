@@ -219,10 +219,12 @@ X_FRAME_OPTIONS = 'DENY'
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = False
 
-# Persistent 14-day user sessions
-SESSION_COOKIE_AGE = 1209600
+# Persistent 30-day database-backed user sessions (survives Render restarts/deploys)
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+SESSION_COOKIE_SAMESITE = 'Lax'
 
 # Maximum upload limits for large PDF files (up to 50MB)
 DATA_UPLOAD_MAX_MEMORY_SIZE = 50 * 1024 * 1024

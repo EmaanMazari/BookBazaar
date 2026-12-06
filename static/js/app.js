@@ -3,7 +3,7 @@
  * Pakistan's Academic & Used Books Marketplace
  */
 
-const AUTH_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+const AUTH_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 function getStoredAuthToken() {
     const raw = STATE.authToken || localStorage.getItem('bookzy_token') || localStorage.getItem('bookloop_token');
@@ -12,15 +12,37 @@ function getStoredAuthToken() {
     return trimmed || null;
 }
 
-function normalizePhoneHint(raw) {
+function normalizePkPhone(raw) {
     if (!raw) return '';
-    let digits = String(raw).replace(/[^0-9]/g, '');
-    if (digits.startsWith('0092') && digits.length >= 13) digits = '0' + digits.slice(4);
-    else if (digits.startsWith('092') && digits.length >= 13) digits = '0' + digits.slice(3);
-    else if (digits.startsWith('92') && digits.length >= 12) digits = '0' + digits.slice(2);
-    else if (digits.length === 10 && digits.startsWith('3')) digits = '0' + digits;
-    else if (digits.length > 11 && digits.slice(-10).startsWith('3')) digits = '0' + digits.slice(-10);
+    const stripped = String(raw).trim().replace(/[\s\-\(\)\.]+/g, '');
+    if (!stripped || stripped.includes('@') || /[a-zA-Z]/.test(stripped)) return '';
+    let digits = stripped.startsWith('+') ? stripped.slice(1) : stripped;
+    if (!/^\d+$/.test(digits)) return '';
+
+    if (stripped.startsWith('+92')) {
+        digits = digits.slice(2);
+    } else if (digits.startsWith('0092')) {
+        digits = digits.slice(4);
+    } else if (digits.startsWith('092') && digits.length >= 13) {
+        digits = digits.slice(3);
+    } else if (digits.startsWith('92') && digits.length === 12) {
+        digits = digits.slice(2);
+    }
+
+    if (digits.length === 10 && digits.startsWith('3')) {
+        return '0' + digits;
+    }
+    if (digits.length === 11 && digits.startsWith('03')) {
+        return digits;
+    }
+    if ((digits.length === 12 || digits.length === 13) && digits.slice(-10).startsWith('3')) {
+        return '0' + digits.slice(-10);
+    }
     return digits;
+}
+
+function normalizePhoneHint(raw) {
+    return normalizePkPhone(raw);
 }
 
 function savePersistentAuth(userObj, token) {
@@ -355,25 +377,28 @@ async function loadInitialData() {
         STATE.listings = STATE.allListings;
         STATE.ads = await adsRes.json();
 
-        // User session initialization (14-day persistent localStorage + background sync)
+        // User session initialization (30-day persistent DB session + localStorage sync)
         const hasLocalAuth = restoreAuthFromStorage();
         const savedToken = getStoredAuthToken();
+        const isExplicitlyLoggedOut = localStorage.getItem('bookzy_logged_out') === 'true';
 
         if (hasLocalAuth && STATE.currentUser) {
             updateUserUI();
             updateReaderHeaderUI();
         }
 
-        if (hasLocalAuth && savedToken) {
+        if ((hasLocalAuth && savedToken) || (window.__BOOKZY_SESSION_AUTH__ && !isExplicitlyLoggedOut)) {
             try {
                 const meRes = await fetch('/api/auth/me/', {
+                    credentials: 'include',
                     headers: getAuthHeaders()
                 });
                 if (meRes.ok) {
-                    STATE.currentUser = await meRes.json();
-                    savePersistentAuth(STATE.currentUser, savedToken);
+                    const meData = await meRes.json();
+                    STATE.currentUser = meData;
+                    savePersistentAuth(meData, meData.token || savedToken);
                 } else {
-                    // Keep signed-in UI restored from localStorage across cold-starts / transient errors.
+                    // Keep signed-in UI restored from localStorage across transient errors.
                     // Only explicit Sign Out clears localStorage.
                     console.warn("Session sync notice (keeping persistent session):", meRes.status);
                 }
@@ -505,6 +530,13 @@ function closeUserDropdown() {
 
 // Single Clean Sign Out Handler
 function handleUserLogout() {
+    const headers = getAuthHeaders();
+    fetch('/api/auth/logout/', {
+        method: 'POST',
+        credentials: 'include',
+        headers: headers
+    }).catch(() => {});
+
     STATE.currentUser = null;
     clearPersistentAuth();
     localStorage.setItem('bookzy_logged_out', 'true');
@@ -3702,11 +3734,33 @@ function openAuthModal(mode = 'login', bannerText = '') {
     document.getElementById('auth-modal').classList.remove('hidden');
 }
 
-function showAuthError(msg) {
+function switchToSignInFromRegister(phonePrefill) {
+    switchAuthTab('login');
+    const loginIdent = document.getElementById('login-identifier');
+    const loginPass = document.getElementById('login-password');
+    if (loginIdent && phonePrefill) {
+        loginIdent.value = phonePrefill;
+    }
+    if (loginPass) {
+        loginPass.focus();
+    }
+}
+window.switchToSignInFromRegister = switchToSignInFromRegister;
+
+function showAuthError(msg, options = {}) {
     const banner = document.getElementById('auth-error-banner');
     const bannerText = document.getElementById('auth-error-banner-text');
     if (banner && bannerText) {
         bannerText.textContent = msg || "An error occurred. Please check your details.";
+        if (options && options.signInPhone !== undefined) {
+            const link = document.createElement('button');
+            link.type = 'button';
+            link.textContent = 'Sign In Instead →';
+            link.className = 'ml-1.5 inline-flex items-center font-extrabold text-blue-700 hover:text-blue-900 underline underline-offset-2 cursor-pointer';
+            link.addEventListener('click', () => switchToSignInFromRegister(options.signInPhone));
+            bannerText.appendChild(document.createTextNode(' '));
+            bannerText.appendChild(link);
+        }
         banner.classList.remove('hidden');
         banner.classList.add('flex');
     } else {
@@ -3769,21 +3823,11 @@ async function handleAuthLogin(e) {
         return;
     }
 
-    // Strip spaces, dashes, parens if it looks like a phone number
+    // Normalize Pakistani phone formats if input looks like a phone number (not email/username)
     let cleanIdent = ident;
-    const digitsOnly = ident.replace(/[^0-9]/g, '');
-    if (/[0-9]/.test(ident) && !ident.includes('@')) {
-        if (digitsOnly.startsWith('0092') && digitsOnly.length >= 13) {
-            cleanIdent = '0' + digitsOnly.slice(4);
-        } else if (digitsOnly.startsWith('92') && digitsOnly.length >= 12) {
-            cleanIdent = '0' + digitsOnly.slice(2);
-        } else if (digitsOnly.length === 10 && digitsOnly.startsWith('3')) {
-            cleanIdent = '0' + digitsOnly;
-        } else if (digitsOnly.length === 11 && digitsOnly.startsWith('03')) {
-            cleanIdent = digitsOnly;
-        } else if (digitsOnly.length >= 10) {
-            cleanIdent = digitsOnly;
-        }
+    const normalizedPhone = normalizePkPhone(ident);
+    if (normalizedPhone && normalizedPhone.length === 11 && normalizedPhone.startsWith('03')) {
+        cleanIdent = normalizedPhone;
     }
 
     const loginBtn = e.target.querySelector('button[type="submit"]');
@@ -3873,20 +3917,10 @@ async function handleAuthRegister(e) {
         return;
     }
 
-    // Strip spaces and dashes from phone input automatically
-    let cleanPhone = phoneRaw.replace(/[\s\-\(\)]/g, '');
-    let digitsOnly = phoneRaw.replace(/[^0-9]/g, '');
-    if (digitsOnly.startsWith('0092') && digitsOnly.length >= 13) {
-        cleanPhone = '0' + digitsOnly.slice(4);
-    } else if (digitsOnly.startsWith('92') && digitsOnly.length >= 12) {
-        cleanPhone = '0' + digitsOnly.slice(2);
-    } else if (digitsOnly.length === 10 && digitsOnly.startsWith('3')) {
-        cleanPhone = '0' + digitsOnly;
-    } else if (digitsOnly.length === 11 && digitsOnly.startsWith('03')) {
-        cleanPhone = digitsOnly;
-    }
+    // Normalize Pakistani phone input via single helper
+    const cleanPhone = normalizePkPhone(phoneRaw);
 
-    if (cleanPhone.length < 11 || !cleanPhone.startsWith('03')) {
+    if (cleanPhone.length !== 11 || !cleanPhone.startsWith('03')) {
         showAuthError("Please enter a valid 11-digit Pakistani phone number (e.g. 03001234567).");
         return;
     }
@@ -3951,7 +3985,8 @@ async function handleAuthRegister(e) {
                 regBtn.innerHTML = origBtnHtml;
             }
             const errorMsg = data.error || data.detail || (typeof data === 'string' ? data : "Registration failed. Please check your details.");
-            showAuthError(errorMsg);
+            const isDupPhone = Boolean(data.already_registered) || errorMsg.toLowerCase().includes('already registered');
+            showAuthError(errorMsg, isDupPhone ? { signInPhone: data.normalized_phone || cleanPhone } : {});
         }
     } catch (err) {
         if (regBtn) {

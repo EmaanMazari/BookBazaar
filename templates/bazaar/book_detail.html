@@ -373,28 +373,50 @@
         let DETAIL_PAY_METHOD = 'jazzcash';
         let DETAIL_IS_FREE_TRIAL = true;
 
+        function normalizePkPhone(raw) {
+            if (!raw) return '';
+            const stripped = String(raw).trim().replace(/[\s\-\(\)\.]+/g, '');
+            if (!stripped || stripped.includes('@') || /[a-zA-Z]/.test(stripped)) return '';
+            let digits = stripped.startsWith('+') ? stripped.slice(1) : stripped;
+            if (!/^\d+$/.test(digits)) return '';
+            if (stripped.startsWith('+92')) digits = digits.slice(2);
+            else if (digits.startsWith('0092')) digits = digits.slice(4);
+            else if (digits.startsWith('092') && digits.length >= 13) digits = digits.slice(3);
+            else if (digits.startsWith('92') && digits.length === 12) digits = digits.slice(2);
+            if (digits.length === 10 && digits.startsWith('3')) return '0' + digits;
+            if (digits.length === 11 && digits.startsWith('03')) return digits;
+            if ((digits.length === 12 || digits.length === 13) && digits.slice(-10).startsWith('3')) return '0' + digits.slice(-10);
+            return digits;
+        }
+
         function detailHeaders(extra = {}) {
             const h = { ...extra };
-            const tok = localStorage.getItem('bookloop_token');
+            const tok = localStorage.getItem('bookzy_token') || localStorage.getItem('bookloop_token');
             if (tok && tok !== 'null') h['Authorization'] = `Token ${tok}`;
             return h;
         }
 
         async function refreshDetailAuth() {
-            const tok = localStorage.getItem('bookloop_token');
+            const isLoggedOut = localStorage.getItem('bookzy_logged_out') === 'true';
+            const tok = localStorage.getItem('bookzy_token') || localStorage.getItem('bookloop_token');
             const label = document.getElementById('detail-auth-label');
-            if (!tok || tok === 'null') {
+            if (isLoggedOut) {
                 DETAIL_USER = null;
                 if (label) label.textContent = 'Sign In / Register';
                 return;
             }
             try {
-                const res = await fetch('/api/auth/me/', { headers: detailHeaders() });
+                const res = await fetch('/api/auth/me/', { credentials: 'include', headers: detailHeaders() });
                 if (res.ok) {
                     DETAIL_USER = await res.json();
+                    if (DETAIL_USER.token) {
+                        localStorage.setItem('bookzy_token', DETAIL_USER.token);
+                        localStorage.setItem('bookloop_token', DETAIL_USER.token);
+                    }
                     if (label) label.textContent = DETAIL_USER.full_name || 'My Account';
                 } else {
                     DETAIL_USER = null;
+                    if (!tok && label) label.textContent = 'Sign In / Register';
                 }
             } catch (e) {}
         }
@@ -404,24 +426,39 @@
         }
 
         function switchDetailAuthTab(mode) {
+            const err = document.getElementById('dauth-err');
+            if (err) err.classList.add('hidden');
             document.getElementById('dauth-login-form').classList.toggle('hidden', mode !== 'login');
             document.getElementById('dauth-reg-form').classList.toggle('hidden', mode !== 'register');
+            const lt = document.getElementById('dauth-tab-login');
+            const rt = document.getElementById('dauth-tab-register');
+            if (lt && rt) {
+                lt.className = mode === 'login' ? 'flex-1 py-2 text-blue-700 border-b-2 border-blue-700' : 'flex-1 py-2 text-slate-400';
+                rt.className = mode === 'register' ? 'flex-1 py-2 text-blue-700 border-b-2 border-blue-700' : 'flex-1 py-2 text-slate-400';
+            }
         }
 
         async function submitDetailLogin(e) {
             e.preventDefault();
+            const rawIdent = document.getElementById('dlogin-ident').value.trim();
+            const normPhone = normalizePkPhone(rawIdent);
+            const cleanIdent = (normPhone.length === 11 && normPhone.startsWith('03')) ? normPhone : rawIdent;
             const res = await fetch('/api/auth/login/', {
                 method: 'POST',
+                credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    phone_or_username: document.getElementById('dlogin-ident').value.trim(),
+                    phone_or_username: cleanIdent,
+                    raw_identifier: rawIdent,
                     password: document.getElementById('dlogin-pass').value
                 })
             });
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.token) {
                 localStorage.removeItem('bookzy_logged_out');
+                localStorage.setItem('bookzy_token', data.token);
                 localStorage.setItem('bookloop_token', data.token);
+                localStorage.setItem('bookzy_auth_ts', String(Date.now()));
                 if (data.profile) localStorage.setItem('bookzy_user', JSON.stringify(data.profile));
                 document.getElementById('detail-auth-modal').classList.add('hidden');
                 await refreshDetailAuth();
@@ -434,25 +471,45 @@
 
         async function submitDetailRegister(e) {
             e.preventDefault();
+            const rawPhone = document.getElementById('dreg-phone').value.trim();
+            const cleanPhone = normalizePkPhone(rawPhone) || rawPhone;
             const res = await fetch('/api/auth/register/', {
                 method: 'POST',
+                credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     full_name: document.getElementById('dreg-name').value.trim(),
-                    phone_number: document.getElementById('dreg-phone').value.trim(),
+                    phone_number: cleanPhone,
                     password: document.getElementById('dreg-pass').value
                 })
             });
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.token) {
                 localStorage.removeItem('bookzy_logged_out');
+                localStorage.setItem('bookzy_token', data.token);
                 localStorage.setItem('bookloop_token', data.token);
+                localStorage.setItem('bookzy_auth_ts', String(Date.now()));
                 if (data.profile) localStorage.setItem('bookzy_user', JSON.stringify(data.profile));
                 document.getElementById('detail-auth-modal').classList.add('hidden');
                 await refreshDetailAuth();
             } else {
                 const err = document.getElementById('dauth-err');
-                err.textContent = data.error || 'Registration failed.';
+                const msg = data.error || 'Registration failed.';
+                err.textContent = msg;
+                if (data.already_registered || msg.toLowerCase().includes('already registered')) {
+                    const link = document.createElement('button');
+                    link.type = 'button';
+                    link.textContent = 'Sign In Instead →';
+                    link.className = 'ml-1.5 underline font-extrabold text-blue-700 hover:text-blue-900 cursor-pointer';
+                    link.addEventListener('click', () => {
+                        switchDetailAuthTab('login');
+                        const identEl = document.getElementById('dlogin-ident');
+                        if (identEl) identEl.value = data.normalized_phone || cleanPhone;
+                        document.getElementById('dlogin-pass')?.focus();
+                    });
+                    err.appendChild(document.createTextNode(' '));
+                    err.appendChild(link);
+                }
                 err.classList.remove('hidden');
             }
         }

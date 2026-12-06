@@ -3,6 +3,7 @@
 {% block title %}Bookzy AI - Smart Used-Books Marketplace & Recommendation System{% endblock %}
 
 {% block content %}
+<script>window.__BOOKZY_SESSION_AUTH__ = {{ is_session_authenticated|yesno:"true,false" }};</script>
 <!-- Top Global Controller Bar (Clean Royal Blue & White Design System) -->
 <header class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white border-b border-blue-900/50 sticky top-0 z-[100] shadow-md backdrop-blur-md">
     <div class="max-w-[1200px] mx-auto px-2 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-1.5 sm:gap-4 min-w-0">
