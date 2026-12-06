@@ -120,6 +120,24 @@
                 display: none !important;
             }
         }
+
+        /* Hide floating PWA install banner automatically when running in standalone/installed mode */
+        @media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
+            #pwa-install-banner {
+                display: none !important;
+            }
+        }
+
+        #pwa-install-banner,
+        #pwa-install-tooltip {
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #pwa-install-banner,
+            #pwa-install-tooltip {
+                transition: none;
+            }
+        }
     </style>
     {% block extra_head %}{% endblock %}
 </head>
@@ -144,6 +162,198 @@
                     });
             });
         }
+    </script>
+
+    <!-- Floating Dismissible PWA Install Banner -->
+    <aside id="pwa-install-banner"
+           role="region"
+           aria-label="Install Bookzy AI App"
+           class="hidden fixed bottom-[76px] md:bottom-5 left-3 right-3 md:left-auto md:right-5 md:w-auto md:max-w-sm z-50">
+        <!-- Tooltip for iOS/Safari or browsers without beforeinstallprompt -->
+        <div id="pwa-install-tooltip"
+             role="status"
+             aria-live="polite"
+             class="hidden mb-2 ml-auto max-w-xs bg-slate-900 text-white text-[11px] font-medium px-3 py-2 rounded-xl shadow-xl border border-slate-700/80 flex items-center justify-between gap-2">
+            <span>Tap Share (⬆️) or Menu (⋮) → Add to Home Screen</span>
+            <button type="button"
+                    id="pwa-tooltip-close-btn"
+                    aria-label="Close install instructions"
+                    class="text-slate-400 hover:text-white shrink-0 p-0.5 leading-none cursor-pointer">
+                <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
+        </div>
+
+        <!-- Compact Single-Row Floating Card -->
+        <div class="bg-white/95 backdrop-blur-md border border-blue-200/90 shadow-xl shadow-blue-900/10 rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <img src="/static/img/icons/icon-192x192.png"
+                     alt="Bookzy AI"
+                     width="36"
+                     height="36"
+                     class="w-9 h-9 rounded-xl shadow-xs border border-blue-100 shrink-0 object-cover">
+                <div class="min-w-0">
+                    <p class="text-xs font-extrabold text-slate-900 truncate leading-tight">Install Bookzy AI App</p>
+                    <p class="text-[11px] text-slate-500 truncate leading-tight mt-0.5">Quick access &amp; smooth reading</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button"
+                        id="pwa-install-btn"
+                        class="px-3 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 active:scale-95 text-white text-xs font-bold shadow-sm shadow-blue-700/25 transition-all whitespace-nowrap cursor-pointer">
+                    Install App
+                </button>
+                <button type="button"
+                        id="pwa-dismiss-btn"
+                        aria-label="Dismiss install banner"
+                        title="Dismiss"
+                        class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- PWA Install Banner & Native Prompt Logic -->
+    <script>
+        (function() {
+            const DISMISS_KEY = 'bookzy_pwa_install_dismissed';
+            const banner = document.getElementById('pwa-install-banner');
+            const installBtn = document.getElementById('pwa-install-btn');
+            const dismissBtn = document.getElementById('pwa-dismiss-btn');
+            const tooltip = document.getElementById('pwa-install-tooltip');
+            const tooltipCloseBtn = document.getElementById('pwa-tooltip-close-btn');
+
+            if (!banner || !installBtn || !dismissBtn) return;
+
+            // Preserve /admin-panel/ and /django-admin/ untouched
+            if (window.location.pathname.startsWith('/admin-panel') || window.location.pathname.startsWith('/django-admin')) {
+                return;
+            }
+
+            let deferredPrompt = null;
+            let tooltipTimer = null;
+
+            function isStandaloneMode() {
+                return (
+                    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+                    window.navigator.standalone === true ||
+                    document.referrer.startsWith('android-app://')
+                );
+            }
+
+            function isDismissed() {
+                try {
+                    return localStorage.getItem(DISMISS_KEY) === '1';
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            function hideBanner(persist) {
+                banner.classList.add('hidden');
+                if (tooltip) tooltip.classList.add('hidden');
+                if (tooltipTimer) {
+                    clearTimeout(tooltipTimer);
+                    tooltipTimer = null;
+                }
+                if (persist) {
+                    try {
+                        localStorage.setItem(DISMISS_KEY, '1');
+                    } catch (e) {}
+                }
+            }
+
+            function showBannerIfEligible() {
+                if (isStandaloneMode() || isDismissed()) {
+                    hideBanner(false);
+                    return;
+                }
+                banner.classList.remove('hidden');
+            }
+
+            function scheduleTooltipHide() {
+                if (!tooltip) return;
+                if (tooltipTimer) clearTimeout(tooltipTimer);
+                tooltipTimer = setTimeout(function() {
+                    if (tooltip.contains(document.activeElement)) {
+                        scheduleTooltipHide();
+                        return;
+                    }
+                    tooltip.classList.add('hidden');
+                    tooltipTimer = null;
+                }, 7000);
+            }
+
+            function showManualInstallTooltip() {
+                if (!tooltip) return;
+                tooltip.classList.remove('hidden');
+                scheduleTooltipHide();
+            }
+
+            // Listen for beforeinstallprompt on Android/Chrome
+            window.addEventListener('beforeinstallprompt', function(e) {
+                e.preventDefault();
+                deferredPrompt = e;
+                showBannerIfEligible();
+            });
+
+            // Automatically hide once installed
+            window.addEventListener('appinstalled', function() {
+                deferredPrompt = null;
+                hideBanner(true);
+            });
+
+            if (window.matchMedia) {
+                const standaloneQuery = window.matchMedia('(display-mode: standalone)');
+                const onModeChange = function(ev) {
+                    if (ev.matches) hideBanner(true);
+                };
+                if (typeof standaloneQuery.addEventListener === 'function') {
+                    standaloneQuery.addEventListener('change', onModeChange);
+                } else if (typeof standaloneQuery.addListener === 'function') {
+                    standaloneQuery.addListener(onModeChange);
+                }
+            }
+
+            installBtn.addEventListener('click', async function() {
+                if (deferredPrompt) {
+                    try {
+                        deferredPrompt.prompt();
+                        const choiceResult = await deferredPrompt.userChoice;
+                        deferredPrompt = null;
+                        if (choiceResult && choiceResult.outcome === 'accepted') {
+                            hideBanner(true);
+                        }
+                    } catch (err) {
+                        deferredPrompt = null;
+                        showManualInstallTooltip();
+                    }
+                } else {
+                    if (tooltip && !tooltip.classList.contains('hidden')) {
+                        tooltip.classList.add('hidden');
+                    } else {
+                        showManualInstallTooltip();
+                    }
+                }
+            });
+
+            dismissBtn.addEventListener('click', function() {
+                hideBanner(true);
+            });
+
+            if (tooltipCloseBtn && tooltip) {
+                tooltipCloseBtn.addEventListener('click', function() {
+                    tooltip.classList.add('hidden');
+                    if (tooltipTimer) {
+                        clearTimeout(tooltipTimer);
+                        tooltipTimer = null;
+                    }
+                });
+            }
+
+            showBannerIfEligible();
+        })();
     </script>
 </body>
 </html>
