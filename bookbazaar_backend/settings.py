@@ -5,6 +5,7 @@ Developed for BookBazaar - Pakistan's Used Books Marketplace
 
 import os
 from pathlib import Path
+import dj_database_url
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -78,18 +79,12 @@ DATABASE_URL = os.environ.get('DATABASE_URL')
 USE_POSTGRES = os.environ.get('USE_POSTGRES', 'False').strip().lower() in ('true', '1', 'yes')
 
 if DATABASE_URL:
-    from urllib.parse import urlparse
-    parsed = urlparse(DATABASE_URL)
     DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.postgresql',
-            'NAME': parsed.path.lstrip('/'),
-            'USER': parsed.username or '',
-            'PASSWORD': parsed.password or '',
-            'HOST': parsed.hostname or '',
-            'PORT': str(parsed.port or 5432),
-            'CONN_MAX_AGE': int(os.environ.get('DB_CONN_MAX_AGE', '600')),
-        }
+        'default': dj_database_url.config(
+            default=DATABASE_URL,
+            conn_max_age=int(os.environ.get('DB_CONN_MAX_AGE', '600')),
+            conn_health_checks=True,
+        )
     }
 elif USE_POSTGRES:
     _pg_available = False
@@ -177,16 +172,21 @@ else:
             CORS_ALLOWED_ORIGINS.append(c_origin)
 
 # CSRF Trusted Origins for Form Submissions & API
-csrf_trusted_env = os.environ.get('CSRF_TRUSTED_ORIGINS', 'http://127.0.0.1:8000,http://localhost:8000')
-CSRF_TRUSTED_ORIGINS = [c.strip() for c in csrf_trusted_env.split(',') if c.strip()]
-for origin in [
-    'https://*.onrender.com',
-    'https://bookbazaar-1m2u.onrender.com',
+CSRF_TRUSTED_ORIGINS = [
     'https://bookzyai.pk',
     'https://www.bookzyai.pk',
+    'https://*.onrender.com',
+]
+for origin in [
+    'https://bookbazaar-1m2u.onrender.com',
     'http://bookzyai.pk',
-    'http://www.bookzyai.pk'
+    'http://www.bookzyai.pk',
+    'http://127.0.0.1:8000',
+    'http://localhost:8000',
 ]:
+    if origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(origin)
+for origin in [c.strip() for c in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if c.strip()]:
     if origin not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(origin)
 

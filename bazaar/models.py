@@ -2,7 +2,45 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
 from decimal import Decimal
+import re
 import uuid
+
+
+def normalize_pk_phone(raw_phone):
+    """
+    Strictly normalizes Pakistani phone numbers to canonical 11-digit 03XXXXXXXXX format:
+    - Strips all spaces, dashes (-), parentheses, and dots
+    - Converts leading +92, 0092, 092, or 12-digit 923... -> 03XXXXXXXXX
+    - Converts 10-digit 3XXXXXXXXX -> 03XXXXXXXXX
+    - Returns '' for empty input or non-phone identifiers (emails / usernames)
+    """
+    if not raw_phone:
+        return ''
+    stripped = re.sub(r'[\s\-\(\)\.]+', '', str(raw_phone).strip())
+    if not stripped or '@' in stripped or any(ch.isalpha() for ch in stripped):
+        return ''
+    digits = stripped[1:] if stripped.startswith('+') else stripped
+    if not digits.isdigit():
+        return ''
+
+    if stripped.startswith('+92'):
+        digits = digits[2:]
+    elif digits.startswith('0092'):
+        digits = digits[4:]
+    elif digits.startswith('092') and len(digits) >= 13:
+        digits = digits[3:]
+    elif digits.startswith('92') and len(digits) == 12:
+        digits = digits[2:]
+
+    if len(digits) == 10 and digits.startswith('3'):
+        return '0' + digits
+    if len(digits) == 11 and digits.startswith('03'):
+        return digits
+    if len(digits) in (12, 13) and digits[-10:].startswith('3'):
+        return '0' + digits[-10:]
+    if len(digits) == 11 and digits.startswith('0') and not digits.startswith('00'):
+        return digits
+    return digits
 
 class UserProfile(models.Model):
     USER_TYPE_CHOICES = [
@@ -54,6 +92,9 @@ class UserProfile(models.Model):
 
     def __str__(self):
         return f"{self.full_name} ({self.phone_number}) - {self.city}"
+
+    def get_normalized_phone(self):
+        return normalize_pk_phone(self.phone_number) or self.phone_number
 
     def update_rating(self):
         reviews = SellerReview.objects.filter(seller=self)

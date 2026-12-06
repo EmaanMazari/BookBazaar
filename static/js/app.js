@@ -390,7 +390,7 @@ async function loadInitialData() {
         if ((hasLocalAuth && savedToken) || (window.__BOOKZY_SESSION_AUTH__ && !isExplicitlyLoggedOut)) {
             try {
                 const meRes = await fetch('/api/auth/me/', {
-                    credentials: 'include',
+                    credentials: 'same-origin',
                     headers: getAuthHeaders()
                 });
                 if (meRes.ok) {
@@ -533,7 +533,7 @@ function handleUserLogout() {
     const headers = getAuthHeaders();
     fetch('/api/auth/logout/', {
         method: 'POST',
-        credentials: 'include',
+        credentials: 'same-origin',
         headers: headers
     }).catch(() => {});
 
@@ -3846,7 +3846,7 @@ async function handleAuthLogin(e) {
 
         const res = await fetch('/api/auth/login/', {
             method: 'POST',
-            credentials: 'include',
+            credentials: 'same-origin',
             headers: headers,
             body: JSON.stringify({
                 phone_or_username: cleanIdent,
@@ -3944,7 +3944,7 @@ async function handleAuthRegister(e) {
 
         const res = await fetch('/api/auth/register/', {
             method: 'POST',
-            credentials: 'include',
+            credentials: 'same-origin',
             headers: headers,
             body: JSON.stringify({
                 full_name: fullname,
@@ -3986,7 +3986,12 @@ async function handleAuthRegister(e) {
             }
             const errorMsg = data.error || data.detail || (typeof data === 'string' ? data : "Registration failed. Please check your details.");
             const isDupPhone = Boolean(data.already_registered) || errorMsg.toLowerCase().includes('already registered');
-            showAuthError(errorMsg, isDupPhone ? { signInPhone: data.normalized_phone || cleanPhone } : {});
+            if (isDupPhone) {
+                switchToSignInFromRegister(data.normalized_phone || cleanPhone);
+                showAuthError(data.error || "This phone number is already registered. Please sign in below.");
+            } else {
+                showAuthError(errorMsg);
+            }
         }
     } catch (err) {
         if (regBtn) {
@@ -6283,14 +6288,17 @@ async function handleOnboardExistingLogin(e) {
         const headers = { 'Content-Type': 'application/json' };
         if (csrfToken) headers['X-CSRFToken'] = csrfToken;
 
-        const recoveryHints = getRecoveryHintsForIdentifier(ident);
+        const normIdent = normalizePkPhone(ident);
+        const cleanIdent = (normIdent && normIdent.length === 11 && normIdent.startsWith('03')) ? normIdent : ident;
+        const recoveryHints = getRecoveryHintsForIdentifier(cleanIdent || ident);
 
         const res = await fetch('/api/auth/login/', {
             method: 'POST',
-            credentials: 'include',
+            credentials: 'same-origin',
             headers: headers,
             body: JSON.stringify({
-                phone_or_username: ident,
+                phone_or_username: cleanIdent,
+                raw_identifier: ident,
                 password: pass,
                 full_name: recoveryHints.full_name || '',
                 city: recoveryHints.city || '',

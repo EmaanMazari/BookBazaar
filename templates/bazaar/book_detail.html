@@ -389,10 +389,27 @@
             return digits;
         }
 
+        function getDetailCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
         function detailHeaders(extra = {}) {
             const h = { ...extra };
             const tok = localStorage.getItem('bookzy_token') || localStorage.getItem('bookloop_token');
             if (tok && tok !== 'null') h['Authorization'] = `Token ${tok}`;
+            const csrfToken = getDetailCookie('csrftoken');
+            if (csrfToken) h['X-CSRFToken'] = csrfToken;
             return h;
         }
 
@@ -406,7 +423,7 @@
                 return;
             }
             try {
-                const res = await fetch('/api/auth/me/', { credentials: 'include', headers: detailHeaders() });
+                const res = await fetch('/api/auth/me/', { credentials: 'same-origin', headers: detailHeaders() });
                 if (res.ok) {
                     DETAIL_USER = await res.json();
                     if (DETAIL_USER.token) {
@@ -443,10 +460,13 @@
             const rawIdent = document.getElementById('dlogin-ident').value.trim();
             const normPhone = normalizePkPhone(rawIdent);
             const cleanIdent = (normPhone.length === 11 && normPhone.startsWith('03')) ? normPhone : rawIdent;
+            const csrfToken = getDetailCookie('csrftoken');
+            const headers = { 'Content-Type': 'application/json' };
+            if (csrfToken) headers['X-CSRFToken'] = csrfToken;
             const res = await fetch('/api/auth/login/', {
                 method: 'POST',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                headers: headers,
                 body: JSON.stringify({
                     phone_or_username: cleanIdent,
                     raw_identifier: rawIdent,
@@ -473,10 +493,13 @@
             e.preventDefault();
             const rawPhone = document.getElementById('dreg-phone').value.trim();
             const cleanPhone = normalizePkPhone(rawPhone) || rawPhone;
+            const csrfToken = getDetailCookie('csrftoken');
+            const headers = { 'Content-Type': 'application/json' };
+            if (csrfToken) headers['X-CSRFToken'] = csrfToken;
             const res = await fetch('/api/auth/register/', {
                 method: 'POST',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                headers: headers,
                 body: JSON.stringify({
                     full_name: document.getElementById('dreg-name').value.trim(),
                     phone_number: cleanPhone,
@@ -495,20 +518,14 @@
             } else {
                 const err = document.getElementById('dauth-err');
                 const msg = data.error || 'Registration failed.';
-                err.textContent = msg;
                 if (data.already_registered || msg.toLowerCase().includes('already registered')) {
-                    const link = document.createElement('button');
-                    link.type = 'button';
-                    link.textContent = 'Sign In Instead →';
-                    link.className = 'ml-1.5 underline font-extrabold text-blue-700 hover:text-blue-900 cursor-pointer';
-                    link.addEventListener('click', () => {
-                        switchDetailAuthTab('login');
-                        const identEl = document.getElementById('dlogin-ident');
-                        if (identEl) identEl.value = data.normalized_phone || cleanPhone;
-                        document.getElementById('dlogin-pass')?.focus();
-                    });
-                    err.appendChild(document.createTextNode(' '));
-                    err.appendChild(link);
+                    switchDetailAuthTab('login');
+                    const identEl = document.getElementById('dlogin-ident');
+                    if (identEl) identEl.value = data.normalized_phone || cleanPhone;
+                    document.getElementById('dlogin-pass')?.focus();
+                    err.textContent = data.error || 'This phone number is already registered. Please sign in below.';
+                } else {
+                    err.textContent = msg;
                 }
                 err.classList.remove('hidden');
             }

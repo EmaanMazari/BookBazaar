@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse, HttpResponse, FileResponse
-from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.utils.text import slugify
 from django.utils import timezone
 from django.db import transaction, OperationalError
@@ -50,7 +50,7 @@ class CsrfExemptSessionAuthentication(SessionAuthentication):
 from bazaar.models import (
     UserProfile, Book, Listing, ContactUnlock, SellerReview,
     Advertisement, PlatformSetting, Favorite, PaymentTransaction,
-    MarketplaceReport, AdminNotification
+    MarketplaceReport, AdminNotification, normalize_pk_phone
 )
 from bazaar.serializers import (
     UserProfileSerializer, BookSerializer, ListingSerializer,
@@ -82,6 +82,7 @@ from bazaar.services.seed_service import ensure_demo_listings
 logger = logging.getLogger('bazaar')
 
 
+@ensure_csrf_cookie
 def index_view(request):
     """Main Web Application for Bookzy AI"""
     ensure_demo_listings()
@@ -155,6 +156,7 @@ def book_detail_redirect_view(request, listing_id):
     return redirect(f"/book/{listing.id}/{expected_slug}/", permanent=True)
 
 
+@ensure_csrf_cookie
 def book_detail_view(request, listing_id, slug):
     """SEO-friendly server-side rendered detail page for each book listing."""
     listing = get_object_or_404(Listing.objects.select_related('book', 'seller'), id=listing_id)
@@ -405,45 +407,7 @@ def assetlinks_view(request):
 
 SESSION_DURATION_SECONDS = 60 * 60 * 24 * 30  # 30 days
 
-
-def normalize_pk_phone(raw_phone):
-    """
-    Strictly normalizes Pakistani phone numbers to 11-digit 03XXXXXXXXX format:
-    - Strips all spaces, dashes (-), parens, and dots
-    - Converts leading +92, 0092, 092, or 92 (when 12 digits) -> 03XXXXXXXXX
-    - Converts 10-digit 3XXXXXXXXX -> 03XXXXXXXXX
-    - Returns '' for empty input or non-phone identifiers (emails / usernames)
-    """
-    if not raw_phone:
-        return ''
-    stripped = re.sub(r'[\s\-\(\)\.]+', '', str(raw_phone).strip())
-    if not stripped or '@' in stripped or any(ch.isalpha() for ch in stripped):
-        return ''
-    digits = stripped[1:] if stripped.startswith('+') else stripped
-    if not digits.isdigit():
-        return ''
-
-    if stripped.startswith('+92'):
-        digits = digits[2:]
-    elif digits.startswith('0092'):
-        digits = digits[4:]
-    elif digits.startswith('092') and len(digits) >= 13:
-        digits = digits[3:]
-    elif digits.startswith('92') and len(digits) == 12:
-        digits = digits[2:]
-
-    if len(digits) == 10 and digits.startswith('3'):
-        return '0' + digits
-    if len(digits) == 11 and digits.startswith('03'):
-        return digits
-    if len(digits) in (12, 13) and digits[-10:].startswith('3'):
-        return '0' + digits[-10:]
-    if len(digits) == 11 and digits.startswith('0') and not digits.startswith('00'):
-        return digits
-    return digits
-
-
-# Backwards-compatible alias
+# Backwards-compatible alias for normalize_pk_phone imported from bazaar.models
 normalize_phone_number = normalize_pk_phone
 
 
@@ -457,10 +421,11 @@ def _pk_phone_variants(raw_phone):
 
 
 def _establish_persistent_session(request, user):
-    """Logs user in cleanly with ModelBackend and enforces a 30-day DB session."""
+    """Logs user in cleanly with ModelBackend and persists a 30-day DB session."""
     django_login(request, user, backend='django.contrib.auth.backends.ModelBackend')
     if hasattr(request, 'session') and request.session is not None:
         request.session.set_expiry(SESSION_DURATION_SECONDS)
+        request.session.save()
 
 
 def admin_view(request):
@@ -602,7 +567,7 @@ def register_user(request):
         for p in UserProfile.objects.filter(phone_number__endswith=last10[-4:])
     ):
         return Response({
-            'error': 'This mobile number is already registered. Please Sign In instead.',
+            'error': 'This phone number is already registered. Please sign in below.',
             'already_registered': True,
             'normalized_phone': phone_clean,
         }, status=status.HTTP_400_BAD_REQUEST)

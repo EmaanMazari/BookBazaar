@@ -213,3 +213,79 @@ class BookBazaarAiTests(TestCase):
         self.profile1.refresh_from_db()
         self.assertEqual(self.profile1.age_group, 'young_adult')
 
+
+class AuthPersistenceAndPhoneNormalizationTests(TestCase):
+    def setUp(self):
+        self.client = Client()
+
+    def test_register_logout_signin_phone_normalization_and_30_day_session(self):
+        """
+        End-to-end test:
+        Register with '+92 300 1234567' -> Duplicate Register returns clear sign-in prompt ->
+        Logout -> Sign In with '03001234567' -> Verify request.user.is_authenticated is True
+        and session expiry is 30 days.
+        """
+        from django.conf import settings
+        from bazaar.models import normalize_pk_phone
+
+        self.assertEqual(settings.SESSION_ENGINE, 'django.contrib.sessions.backends.db')
+        self.assertEqual(settings.SESSION_COOKIE_AGE, 60 * 60 * 24 * 30)
+        self.assertTrue(settings.SESSION_SAVE_EVERY_REQUEST)
+        self.assertFalse(settings.SESSION_EXPIRE_AT_BROWSER_CLOSE)
+        self.assertEqual(settings.SESSION_COOKIE_SAMESITE, 'Lax')
+
+        self.assertEqual(normalize_pk_phone('+92 300 1234567'), '03001234567')
+        self.assertEqual(normalize_pk_phone('0092-300-1234567'), '03001234567')
+        self.assertEqual(normalize_pk_phone('923001234567'), '03001234567')
+
+        # 1. Register with '+92 300 1234567'
+        reg_res = self.client.post('/api/auth/register/', {
+            'full_name': 'Ayesha Noor',
+            'phone_number': '+92 300 1234567',
+            'city': 'Lahore',
+            'password': 'password123',
+        }, content_type='application/json')
+        self.assertEqual(reg_res.status_code, 201)
+        reg_data = reg_res.json()
+        self.assertEqual(reg_data['phone'], '03001234567')
+        self.assertTrue(UserProfile.objects.filter(phone_number='03001234567').exists())
+        self.assertGreaterEqual(self.client.session.get_expiry_age(), 60 * 60 * 24 * 30 - 10)
+
+        # 2. Duplicate registration with different format returns clear Sign In redirect message
+        dup_res = self.client.post('/api/auth/register/', {
+            'full_name': 'Ayesha Noor',
+            'phone_number': '0300-1234567',
+            'city': 'Lahore',
+            'password': 'password123',
+        }, content_type='application/json')
+        self.assertEqual(dup_res.status_code, 400)
+        dup_data = dup_res.json()
+        self.assertTrue(dup_data.get('already_registered'))
+        self.assertEqual(
+            dup_data.get('error'),
+            'This phone number is already registered. Please sign in below.'
+        )
+
+        # 3. Logout
+        logout_res = self.client.post('/api/auth/logout/', content_type='application/json')
+        self.assertEqual(logout_res.status_code, 200)
+        home_after_logout = self.client.get('/')
+        self.assertFalse(home_after_logout.wsgi_request.user.is_authenticated)
+
+        # 4. Sign In with canonical '03001234567'
+        login_res = self.client.post('/api/auth/login/', {
+            'phone_or_username': '03001234567',
+            'password': 'password123',
+        }, content_type='application/json')
+        self.assertEqual(login_res.status_code, 200)
+
+        # 5. Verify request.user.is_authenticated is True and session expiry is 30 days
+        home_after_login = self.client.get('/')
+        self.assertEqual(home_after_login.status_code, 200)
+        self.assertTrue(home_after_login.wsgi_request.user.is_authenticated)
+        self.assertIn('csrftoken', home_after_login.cookies)
+
+        expiry_age = self.client.session.get_expiry_age()
+        self.assertGreaterEqual(expiry_age, 60 * 60 * 24 * 30 - 10)
+        self.assertLessEqual(expiry_age, 60 * 60 * 24 * 30)
+
