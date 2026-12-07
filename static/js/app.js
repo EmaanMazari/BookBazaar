@@ -685,9 +685,27 @@ function toggleViewMode() {
 }
 window.toggleViewMode = toggleViewMode;
 
-// Open/activate Scanner section, smoothly scroll up and focus manual input
-function openBarcodeScanner() {
-    switchTab('scan');
+// Open unified Sell / Donate + AI Barcode Scanner section directly
+async function openBarcodeScanner() {
+    if (STATE.currentUser && typeof checkSellerPendingDeals === 'function') {
+        const isLocked = await checkSellerPendingDeals();
+        if (isLocked) return;
+    }
+
+    // Switch directly to unified Sell / Donate + Scanner view (works even before login for ISBN lookup/price compare)
+    switchTab('sell', { allowUnauthScan: true, activeNavTab: 'scan' });
+
+    const box = document.getElementById('sell-barcode-scanner-box');
+    const idlePrompt = document.getElementById('sell-scanner-idle-prompt');
+    const card = document.getElementById('sell-isbn-autofill-card');
+    if (box) box.classList.remove('hidden');
+    if (idlePrompt) idlePrompt.classList.remove('hidden');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    // Start live camera right away (with graceful fallback prompt if permission is denied/unavailable)
+    if (typeof startSellBarcodeScanner === 'function') {
+        startSellBarcodeScanner();
+    }
 }
 window.openBarcodeScanner = openBarcodeScanner;
 window.openScanModal = openBarcodeScanner;
@@ -719,8 +737,9 @@ function openDealsSection() {
 window.openDealsSection = openDealsSection;
 
 // Tab Switching (Centralized & Clean)
-function switchTab(tabId) {
-    if ((tabId === 'sell' || tabId === 'deals' || tabId === 'profile') && !STATE.currentUser) {
+function switchTab(tabId, options = {}) {
+    const allowUnauthScan = Boolean(options && options.allowUnauthScan);
+    if ((tabId === 'sell' || tabId === 'deals' || tabId === 'profile') && !STATE.currentUser && !(tabId === 'sell' && allowUnauthScan)) {
         if (tabId === 'sell') {
             window.openSellAfterAuth = true;
             openAuthModal('register', 'Sign in or create your free Student Seller account (Name, Contact & City) to list books and manage orders.');
@@ -771,9 +790,10 @@ function switchTab(tabId) {
     }
 
     // Update active nav link styling across desktop header and mobile bottom bar
+    const navHighlightTab = (options && options.activeNavTab) ? options.activeNavTab : tabId;
     document.querySelectorAll('.nav-tab').forEach(tab => {
         const isHeader = Boolean(tab.closest('header'));
-        if (tab.getAttribute('data-tab') === tabId) {
+        if (tab.getAttribute('data-tab') === navHighlightTab) {
             tab.classList.add('active');
             if (isHeader) {
                 tab.classList.add('text-white', 'bg-white/10');
@@ -2498,7 +2518,8 @@ window.renderScanResult = renderScanResult;
 function openUnlockModal(listingId) {
     let listing = (STATE.allListings && STATE.allListings.find(l => l.id === listingId))
                || (STATE.listings && STATE.listings.find(l => l.id === listingId))
-               || (STATE.aiRecommendations && STATE.aiRecommendations.find(l => l.id === listingId));
+               || (STATE.aiRecommendations && STATE.aiRecommendations.find(l => l.id === listingId))
+               || (STATE.currentScanResult && STATE.currentScanResult.listings && STATE.currentScanResult.listings.find(l => l.id === listingId));
     if (!listing) return;
 
     if (STATE.currentUser && STATE.currentUser.id === listing.seller_id) {
@@ -4955,6 +4976,87 @@ async function prefillSellForm(isbn, isDonation = false) {
 }
 window.prefillSellForm = prefillSellForm;
 
+function renderSellPriceCompareCard(data) {
+    const container = document.getElementById('sell-isbn-price-compare-container');
+    if (!container) return;
+    if (!data || !data.book) {
+        container.classList.add('hidden');
+        container.innerHTML = '';
+        return;
+    }
+
+    const book = data.book;
+    const stats = data.price_stats || {};
+    const listings = data.listings || [];
+    const safeTitle = escapeSearchHtml(book.title || 'Book');
+    const safeAuthor = escapeSearchHtml(book.author || 'Unknown Author');
+
+    container.classList.remove('hidden');
+    container.innerHTML = `
+        <div class="bg-white rounded-xl border border-blue-200 p-3 shadow-xs">
+            <div class="flex items-start justify-between gap-2 pb-2 border-b border-slate-100">
+                <div class="min-w-0">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-blue-700 block">
+                        <i class="fa-solid fa-chart-simple mr-1"></i> ISBN Price Check & Active Offers
+                    </span>
+                    <h4 class="text-xs font-black text-slate-900 truncate mt-0.5">${safeTitle}</h4>
+                    <p class="text-[11px] text-slate-500 truncate">${safeAuthor} • ISBN: <span class="font-mono">${escapeSearchHtml(book.isbn || '')}</span></p>
+                </div>
+                <button type="button" onclick="document.getElementById('sell-isbn-price-compare-container')?.classList.add('hidden')"
+                        class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center text-xs shrink-0" title="Hide Price Comparison">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            ${stats.lowest_price ? `
+                <div class="mt-2.5 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-2.5 flex items-center justify-between gap-2">
+                    <div>
+                        <span class="text-[10px] text-blue-900 font-bold block">Lowest Used Market Price (${listings.length} ${listings.length === 1 ? 'offer' : 'offers'})</span>
+                        <span class="text-sm font-black text-blue-950">Rs. ${parseFloat(stats.lowest_price).toFixed(0)}</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[10px] text-slate-500 block">Retail MRP: Rs. ${parseFloat(stats.retail_price || 0).toFixed(0)}</span>
+                        <span class="text-[10px] font-black text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded border border-emerald-300">Save ${stats.max_savings_percent || 0}%</span>
+                    </div>
+                </div>
+            ` : `
+                <div class="mt-2.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg p-2 text-[11px] flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-info text-amber-600"></i>
+                    <span>No active seller offers yet — be the first to sell or donate it below!</span>
+                </div>
+            `}
+
+            ${listings.length > 0 ? `
+                <div class="mt-2 space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
+                    ${listings.slice(0, 4).map(l => {
+                        const isFree = Boolean(l.is_free || parseFloat(l.price) === 0);
+                        return `
+                            <div class="p-2 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="font-bold text-[11px] text-slate-900 truncate">${escapeSearchHtml(l.seller_name || 'Seller')}</span>
+                                        <span class="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded font-semibold">${escapeSearchHtml(l.condition || 'Good')}</span>
+                                        ${isFree ? `<span class="text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-black">FREE</span>` : ''}
+                                    </div>
+                                    <span class="text-[10px] text-slate-500"><i class="fa-solid fa-location-dot text-blue-600"></i> ${escapeSearchHtml(l.city || '')}</span>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <span class="text-xs font-black ${isFree ? 'text-emerald-700' : 'text-blue-900'}">${isFree ? 'Rs. 0' : 'Rs. ' + parseFloat(l.price).toFixed(0)}</span>
+                                    <button type="button" onclick="openUnlockModal(${l.id})"
+                                            class="px-2.5 py-1 ${isFree ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'} text-white rounded-lg text-[10px] font-bold cursor-pointer">
+                                        ${isFree ? 'Claim' : 'Unlock'}
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            ` : ''}
+        </div>
+    `;
+}
+window.renderSellPriceCompareCard = renderSellPriceCompareCard;
+
 async function autoFetchBookForSell(isbn) {
     const cleanIsbn = String(isbn || '').trim().replace(/[^0-9X]/gi, '');
     if (!cleanIsbn) {
@@ -4980,8 +5082,10 @@ async function autoFetchBookForSell(isbn) {
                 toggle.checked = preserveDonateMode;
             }
             applyBookDataToSellForm(data.book);
+            renderSellPriceCompareCard(data);
             setSellIsbnStatus(`<i class="fa-solid fa-circle-check"></i> Auto-filled "${data.book.title}" by ${data.book.author || 'Unknown Author'}!`, 'success');
         } else {
+            renderSellPriceCompareCard(null);
             setSellIsbnStatus(`<i class="fa-solid fa-circle-info"></i> ${data.error || 'No catalog match for this ISBN. Please fill Title & Author manually.'}`, 'warn');
         }
     } catch (e) {
@@ -4992,14 +5096,16 @@ async function autoFetchBookForSell(isbn) {
 window.autoFetchBookForSell = autoFetchBookForSell;
 
 // ==========================================
-// INLINE SELL FORM BARCODE SCANNER
+// INLINE SELL FORM BARCODE SCANNER (Html5Qrcode + BarcodeDetector + Canvas Fallback)
 // ==========================================
 window._sellBarcodeStream = null;
 window._sellBarcodeInterval = null;
+window._sellHtml5Scanner = null;
+window._sellScannerActive = false;
 
 async function toggleSellBarcodeScanner() {
-    if (window._sellBarcodeStream) {
-        stopSellBarcodeScanner();
+    if (window._sellScannerActive || window._sellBarcodeStream || window._sellHtml5Scanner) {
+        await stopSellBarcodeScanner();
     } else {
         await startSellBarcodeScanner();
     }
@@ -5011,24 +5117,98 @@ async function startSellBarcodeScanner() {
     if (typeof stopCameraScanner === 'function') {
         stopCameraScanner();
     }
+    await stopSellBarcodeScanner(true);
 
     const box = document.getElementById('sell-barcode-scanner-box');
+    const html5Container = document.getElementById('sell-html5-qrcode-reader');
     const video = document.getElementById('sell-scanner-video');
     const previewImg = document.getElementById('sell-scanner-preview-img');
+    const idlePrompt = document.getElementById('sell-scanner-idle-prompt');
+    const laser = document.getElementById('sell-scanner-laser');
+    const guide = document.getElementById('sell-scanner-guide');
     const btnText = document.getElementById('sell-scan-btn-text');
     const btnIcon = document.getElementById('sell-scan-btn-icon');
 
+    if (box) box.classList.remove('hidden');
+    if (previewImg) previewImg.classList.add('hidden');
+
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setSellIsbnStatus(`<i class="fa-solid fa-triangle-exclamation"></i> Live camera not supported here. Upload a barcode photo or enter ISBN manually.`, 'warn');
+        if (idlePrompt) idlePrompt.classList.remove('hidden');
+        setSellIsbnStatus(`<i class="fa-solid fa-triangle-exclamation"></i> Live camera requires HTTPS or browser camera support. Upload a Barcode Photo or enter ISBN manually.`, 'warn');
         return;
     }
 
-    if (box) box.classList.remove('hidden');
-    if (previewImg) previewImg.classList.add('hidden');
-    if (video) video.classList.remove('hidden');
-    setSellIsbnStatus(`<i class="fa-solid fa-spinner fa-spin"></i> Starting camera for ISBN barcode scan...`, 'info');
+    window._sellScannerActive = true;
+    if (btnText) btnText.textContent = 'Stop Barcode Camera';
+    if (btnIcon) btnIcon.className = 'fa-solid fa-video-slash';
+    setSellIsbnStatus(`<i class="fa-solid fa-spinner fa-spin"></i> Requesting camera permission for ISBN barcode scan...`, 'info');
 
+    // 1. Primary: Html5Qrcode (supports BarcodeDetector + ZXing across Android, iOS Safari, Desktop)
+    if (typeof Html5Qrcode !== 'undefined' && html5Container) {
+        try {
+            if (idlePrompt) idlePrompt.classList.add('hidden');
+            if (video) video.classList.add('hidden');
+            html5Container.classList.remove('hidden');
+            html5Container.innerHTML = '';
+
+            const formats = (typeof Html5QrcodeSupportedFormats !== 'undefined')
+                ? [
+                    Html5QrcodeSupportedFormats.EAN_13,
+                    Html5QrcodeSupportedFormats.EAN_8,
+                    Html5QrcodeSupportedFormats.UPC_A,
+                    Html5QrcodeSupportedFormats.UPC_E,
+                    Html5QrcodeSupportedFormats.CODE_128,
+                    Html5QrcodeSupportedFormats.CODE_39,
+                ]
+                : undefined;
+
+            const scanner = new Html5Qrcode('sell-html5-qrcode-reader', {
+                formatsToSupport: formats,
+                experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+                verbose: false
+            });
+            window._sellHtml5Scanner = scanner;
+
+            await scanner.start(
+                { facingMode: 'environment' },
+                { fps: 12, qrbox: { width: 250, height: 120 }, aspectRatio: 1.5 },
+                (decodedText) => {
+                    const clean = String(decodedText || '').replace(/[^0-9X]/gi, '');
+                    if (clean.length >= 10) {
+                        onSellBarcodeDetected(clean);
+                    }
+                },
+                () => {}
+            );
+            setSellIsbnStatus(`<i class="fa-solid fa-camera"></i> Camera active — hold the book's ISBN barcode steady inside the frame.`, 'info');
+            return;
+        } catch (html5Err) {
+            console.warn('Html5Qrcode start fallback:', html5Err);
+            window._sellHtml5Scanner = null;
+            html5Container.classList.add('hidden');
+            html5Container.innerHTML = '';
+            // If explicit permission denial or missing camera hardware, report clearly right away
+            if (html5Err && /NotAllowed|Permission|NotFound|DevicesNotFound/i.test(String(html5Err.name || html5Err))) {
+                window._sellScannerActive = false;
+                if (idlePrompt) idlePrompt.classList.remove('hidden');
+                if (btnText) btnText.textContent = '📷 Scan Book Barcode (Auto-Fill Details)';
+                if (btnIcon) btnIcon.className = 'fa-solid fa-camera';
+                const errMsg = /NotFound|DevicesNotFound/i.test(String(html5Err.name || html5Err))
+                    ? 'No camera detected on this device. Upload a Barcode Photo or enter ISBN below.'
+                    : 'Camera permission denied. Allow camera access in browser settings, or upload a Barcode Photo below.';
+                setSellIsbnStatus(`<i class="fa-solid fa-triangle-exclamation"></i> ${errMsg}`, 'warn');
+                return;
+            }
+        }
+    }
+
+    // 2. Fallback: Native getUserMedia + BarcodeDetector + 1D Canvas Decoder
     try {
+        if (idlePrompt) idlePrompt.classList.add('hidden');
+        if (video) video.classList.remove('hidden');
+        if (laser) laser.classList.remove('hidden');
+        if (guide) guide.classList.remove('hidden');
+
         const stream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
         });
@@ -5037,8 +5217,6 @@ async function startSellBarcodeScanner() {
             video.srcObject = stream;
             await video.play().catch(() => {});
         }
-        if (btnText) btnText.textContent = 'Stop Barcode Camera';
-        if (btnIcon) btnIcon.className = 'fa-solid fa-video-slash';
         setSellIsbnStatus(`<i class="fa-solid fa-camera"></i> Camera active — align the book's ISBN barcode inside the frame.`, 'info');
 
         if (!STATE.barcodeDetector && 'BarcodeDetector' in window && typeof initBarcodeDetector === 'function') {
@@ -5078,25 +5256,60 @@ async function startSellBarcodeScanner() {
         }, 280);
     } catch (err) {
         console.warn('Sell barcode camera failed:', err);
-        stopSellBarcodeScanner();
-        setSellIsbnStatus(`<i class="fa-solid fa-triangle-exclamation"></i> Camera unavailable (${err.name || 'Permission denied'}). Upload a barcode photo or enter ISBN manually.`, 'warn');
+        window._sellScannerActive = false;
+        if (video) video.classList.add('hidden');
+        if (laser) laser.classList.add('hidden');
+        if (guide) guide.classList.add('hidden');
+        if (idlePrompt) idlePrompt.classList.remove('hidden');
+        if (btnText) btnText.textContent = '📷 Scan Book Barcode (Auto-Fill Details)';
+        if (btnIcon) btnIcon.className = 'fa-solid fa-camera';
+        const reason = /NotAllowed|Permission/i.test(String(err.name || err.message || ''))
+            ? 'Camera permission denied. Please allow camera access, upload a Barcode Photo, or type ISBN below.'
+            : `Camera unavailable (${err.name || 'Permission needed'}). Upload a Barcode Photo or enter ISBN manually.`;
+        setSellIsbnStatus(`<i class="fa-solid fa-triangle-exclamation"></i> ${reason}`, 'warn');
     }
 }
 window.startSellBarcodeScanner = startSellBarcodeScanner;
 
-function stopSellBarcodeScanner() {
+async function stopSellBarcodeScanner(keepBoxOpen = false) {
+    window._sellScannerActive = false;
     if (window._sellBarcodeInterval) {
         clearInterval(window._sellBarcodeInterval);
         window._sellBarcodeInterval = null;
+    }
+    if (window._sellHtml5Scanner) {
+        const inst = window._sellHtml5Scanner;
+        window._sellHtml5Scanner = null;
+        try {
+            await inst.stop();
+        } catch (e) {}
+        try {
+            inst.clear();
+        } catch (e) {}
+    }
+    const html5Container = document.getElementById('sell-html5-qrcode-reader');
+    if (html5Container) {
+        html5Container.classList.add('hidden');
+        html5Container.innerHTML = '';
     }
     if (window._sellBarcodeStream) {
         window._sellBarcodeStream.getTracks().forEach(t => t.stop());
         window._sellBarcodeStream = null;
     }
     const video = document.getElementById('sell-scanner-video');
-    if (video) video.srcObject = null;
+    if (video) {
+        video.srcObject = null;
+        video.classList.add('hidden');
+    }
+    const laser = document.getElementById('sell-scanner-laser');
+    const guide = document.getElementById('sell-scanner-guide');
+    const idlePrompt = document.getElementById('sell-scanner-idle-prompt');
+    if (laser) laser.classList.add('hidden');
+    if (guide) guide.classList.add('hidden');
+    if (idlePrompt) idlePrompt.classList.remove('hidden');
+
     const box = document.getElementById('sell-barcode-scanner-box');
-    if (box) box.classList.add('hidden');
+    if (box && !keepBoxOpen) box.classList.add('hidden');
     const btnText = document.getElementById('sell-scan-btn-text');
     const btnIcon = document.getElementById('sell-scan-btn-icon');
     if (btnText) btnText.textContent = '📷 Scan Book Barcode (Auto-Fill Details)';
@@ -5104,25 +5317,44 @@ function stopSellBarcodeScanner() {
 }
 window.stopSellBarcodeScanner = stopSellBarcodeScanner;
 
-function onSellBarcodeDetected(isbn) {
-    stopSellBarcodeScanner();
+async function onSellBarcodeDetected(isbn) {
+    await stopSellBarcodeScanner(false);
     const isbnInput = document.getElementById('sell-isbn-input');
     if (isbnInput) isbnInput.value = isbn;
-    autoFetchBookForSell(isbn);
+    await autoFetchBookForSell(isbn);
 }
 
 async function captureAndScanSellBarcode() {
-    const video = document.getElementById('sell-scanner-video');
+    const activeVideo = document.querySelector('#sell-html5-qrcode-reader video') || document.getElementById('sell-scanner-video');
     const canvas = document.getElementById('sell-scanner-canvas');
-    if (!video || !canvas || video.readyState < 2) {
-        setSellIsbnStatus(`<i class="fa-solid fa-triangle-exclamation"></i> Camera warming up, try again in a second.`, 'warn');
+    if (!activeVideo || !canvas || activeVideo.readyState < 2) {
+        setSellIsbnStatus(`<i class="fa-solid fa-triangle-exclamation"></i> Camera is not active yet. Tap Start Live Camera or upload a Barcode Photo.`, 'warn');
         return;
     }
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
+    canvas.width = activeVideo.videoWidth || 640;
+    canvas.height = activeVideo.videoHeight || 480;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(activeVideo, 0, 0, canvas.width, canvas.height);
 
+    // 1. Try Html5Qrcode.scanFile on captured snapshot blob
+    if (typeof Html5Qrcode !== 'undefined') {
+        try {
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+            if (blob) {
+                const file = new File([blob], 'captured_barcode.jpg', { type: 'image/jpeg' });
+                const tempScanner = new Html5Qrcode('sell-html5-file-scanner', { verbose: false });
+                const decoded = await tempScanner.scanFile(file, false);
+                try { tempScanner.clear(); } catch (e) {}
+                const clean = String(decoded || '').replace(/[^0-9X]/gi, '');
+                if (clean.length >= 10) {
+                    onSellBarcodeDetected(clean);
+                    return;
+                }
+            }
+        } catch (e) {}
+    }
+
+    // 2. Native BarcodeDetector
     if (!STATE.barcodeDetector && 'BarcodeDetector' in window && typeof initBarcodeDetector === 'function') {
         await initBarcodeDetector();
     }
@@ -5138,6 +5370,8 @@ async function captureAndScanSellBarcode() {
             }
         } catch (e) {}
     }
+
+    // 3. 1D Canvas fallback
     if (typeof decodeBarcodeFromCanvas === 'function') {
         const decoded = decodeBarcodeFromCanvas(canvas);
         if (decoded && decoded.length >= 10) {
@@ -5151,10 +5385,34 @@ window.captureAndScanSellBarcode = captureAndScanSellBarcode;
 
 async function handleSellBarcodeImageUpload(event) {
     const file = event.target.files && event.target.files[0];
+    if (event && event.target) event.target.value = '';
     if (!file) return;
-    stopSellBarcodeScanner();
-    setSellIsbnStatus(`<i class="fa-solid fa-spinner fa-spin"></i> Reading barcode from uploaded image (${file.name})...`, 'info');
 
+    await stopSellBarcodeScanner(false);
+    setSellIsbnStatus(`<i class="fa-solid fa-spinner fa-spin"></i> Reading barcode from uploaded image (${escapeSearchHtml(file.name)})...`, 'info');
+
+    // 1. Primary: Html5Qrcode.scanFile (works across all browsers & rotated/angled phone photos)
+    if (typeof Html5Qrcode !== 'undefined') {
+        let fileScanner = null;
+        try {
+            fileScanner = new Html5Qrcode('sell-html5-file-scanner', { verbose: false });
+            const decodedText = await fileScanner.scanFile(file, false);
+            const clean = String(decodedText || '').replace(/[^0-9X]/gi, '');
+            if (clean.length >= 10) {
+                try { fileScanner.clear(); } catch (e) {}
+                onSellBarcodeDetected(clean);
+                return;
+            }
+        } catch (err) {
+            // Fall through to BarcodeDetector / Canvas / Filename
+        } finally {
+            if (fileScanner) {
+                try { fileScanner.clear(); } catch (e) {}
+            }
+        }
+    }
+
+    // 2. Fallback: BarcodeDetector + 1D Canvas + Filename
     const reader = new FileReader();
     reader.onload = (e) => {
         const img = new Image();
@@ -5567,7 +5825,8 @@ function clearSellPdfSelection() {
 async function handleCreateListingSubmit(e) {
     e.preventDefault();
     if (!STATE.currentUser) {
-        alert("Please select or sign into an active user profile first.");
+        window.openSellAfterAuth = true;
+        openAuthModal('register', 'Sign in or create your free Student Seller account (Name, Contact & City) to publish your book.');
         return;
     }
 
@@ -5703,6 +5962,7 @@ async function handleCreateListingSubmit(e) {
             clearSellPdfError();
             if (typeof stopSellBarcodeScanner === 'function') stopSellBarcodeScanner();
             if (typeof setSellIsbnStatus === 'function') setSellIsbnStatus('');
+            if (typeof renderSellPriceCompareCard === 'function') renderSellPriceCompareCard(null);
             const sellIsbnEl = document.getElementById('sell-isbn-input');
             if (sellIsbnEl) sellIsbnEl.value = '';
             const copyrightCheckbox = document.getElementById('sell-pdf-copyright-confirm');

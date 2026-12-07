@@ -377,4 +377,23 @@ class AuthPersistenceAndPhoneNormalizationTests(TestCase):
         # Exact 3-token match ("web engineeeirng mcqs") must rank ahead of 2-token partial match
         self.assertLess(typo_ids.index(listing.id), typo_ids.index(clean_listing.id))
 
+    def test_unified_barcode_scanner_and_cache_busting(self):
+        """Verify unified Scan ISBN -> Sell/Donate scanner UI, Html5Qrcode, versioned app.js, and SW v2"""
+        res = self.client.get('/')
+        self.assertEqual(res.status_code, 200)
+        html = res.content.decode('utf-8')
+        self.assertIn('html5-qrcode', html)
+        self.assertIn('/static/js/app.js?v=20261207', html)
+        self.assertIn('id="sell-scan-barcode-btn"', html)
+        self.assertIn('id="sell-barcode-file-input"', html)
+        self.assertIn('id="sell-barcode-scanner-box"', html)
+        self.assertIn('id="sell-isbn-autofill-btn"', html)
+        self.assertIn('id="sell-is-free-toggle"', html)
+        self.assertIn('id="sell-isbn-price-compare-container"', html)
+
+        sw_res = self.client.get('/sw.js')
+        self.assertEqual(sw_res.status_code, 200)
+        self.assertIn('bookzy-pwa-v2', sw_res.content.decode('utf-8'))
+
+
 

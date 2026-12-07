@@ -65,7 +65,7 @@ class PWAAndAdminSecurityVerificationTests(TestCase):
         self.assertEqual(res.headers.get('Service-Worker-Allowed'), '/')
         
         sw_content = res.content.decode('utf-8')
-        self.assertIn('bookzy-pwa-v1', sw_content)
+        self.assertIn('bookzy-pwa-v2', sw_content)
         self.assertIn('/static/css/app.css', sw_content)
         self.assertIn('/static/js/app.js', sw_content)
         # Ensure APIs and admin panel are exempted from caching

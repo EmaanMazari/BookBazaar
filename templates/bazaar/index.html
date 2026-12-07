@@ -106,7 +106,7 @@
                         <button type="button" onclick="switchTab('home'); closeUserDropdown();" class="navbar-dropdown-item w-full text-left py-1.5 px-2.5 text-xs">
                             <i class="fa-solid fa-house text-xs"></i> <span>Browse Marketplace</span>
                         </button>
-                        <button type="button" onclick="switchTab('scan'); closeUserDropdown();" class="navbar-dropdown-item w-full text-left py-1.5 px-2.5 text-xs">
+                        <button type="button" onclick="openBarcodeScanner(); closeUserDropdown();" class="navbar-dropdown-item w-full text-left py-1.5 px-2.5 text-xs">
                             <i class="fa-solid fa-barcode text-xs"></i> <span>Scan ISBN Barcode</span>
                         </button>
                         <button type="button" onclick="switchTab('sell'); closeUserDropdown();" class="navbar-dropdown-item w-full text-left py-1.5 px-2.5 text-xs">
@@ -931,11 +931,25 @@
 
                         <!-- Inline Collapsible Live Camera Scanner inside Sell / Donate Form -->
                         <div id="sell-barcode-scanner-box" class="hidden mb-3 bg-slate-950 rounded-xl overflow-hidden border-2 border-blue-400/50 relative">
-                            <div class="relative h-52 sm:h-60 flex items-center justify-center">
-                                <video id="sell-scanner-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
-                                <img id="sell-scanner-preview-img" class="w-full h-full object-contain hidden" alt="Sell Barcode Preview">
-                                <div id="sell-scanner-laser" class="scanner-laser pointer-events-none"></div>
-                                <div class="absolute inset-x-8 sm:inset-x-20 inset-y-6 border border-blue-400/50 rounded-xl pointer-events-none flex flex-col justify-between p-2.5">
+                            <div class="relative min-h-[210px] sm:min-h-[240px] flex items-center justify-center bg-slate-950">
+                                <!-- Html5Qrcode Live Camera Container -->
+                                <div id="sell-html5-qrcode-reader" class="w-full h-full hidden"></div>
+                                <!-- Fallback Native Video & Preview -->
+                                <video id="sell-scanner-video" autoplay playsinline muted class="w-full h-52 sm:h-60 object-cover hidden"></video>
+                                <img id="sell-scanner-preview-img" class="w-full h-52 sm:h-60 object-contain hidden" alt="Sell Barcode Preview">
+                                <!-- Idle / Permission Prompt Overlay when expanded without active stream -->
+                                <div id="sell-scanner-idle-prompt" class="flex flex-col items-center justify-center text-center p-5 text-slate-300">
+                                    <div class="w-12 h-12 rounded-2xl bg-blue-600/25 border border-blue-400/40 text-blue-300 flex items-center justify-center text-xl mb-2">
+                                        <i class="fa-solid fa-camera"></i>
+                                    </div>
+                                    <p class="text-xs font-extrabold text-white">Ready to Scan ISBN Barcode</p>
+                                    <p class="text-[11px] text-slate-400 mt-1 max-w-xs">Tap Start Camera below, upload a Barcode Photo, or enter the ISBN number.</p>
+                                    <button type="button" onclick="startSellBarcodeScanner()" class="mt-3 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer">
+                                        <i class="fa-solid fa-video"></i> Start Live Camera
+                                    </button>
+                                </div>
+                                <div id="sell-scanner-laser" class="scanner-laser pointer-events-none hidden"></div>
+                                <div id="sell-scanner-guide" class="hidden absolute inset-x-8 sm:inset-x-20 inset-y-6 border border-blue-400/50 rounded-xl pointer-events-none flex flex-col justify-between p-2.5">
                                     <div class="flex justify-between">
                                         <span class="w-4 h-4 border-t-2 border-l-2 border-blue-400 rounded-tl"></span>
                                         <span class="w-4 h-4 border-t-2 border-r-2 border-blue-400 rounded-tr"></span>
@@ -949,8 +963,9 @@
                                     </div>
                                 </div>
                                 <canvas id="sell-scanner-canvas" class="hidden"></canvas>
+                                <div id="sell-html5-file-scanner" class="hidden"></div>
                             </div>
-                            <div class="bg-slate-900 px-3 py-2 flex items-center justify-between gap-2">
+                            <div class="bg-slate-900 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                                 <button type="button" id="sell-capture-scan-btn" onclick="captureAndScanSellBarcode()"
                                         class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95">
                                     <i class="fa-solid fa-camera-retro"></i> Capture & Scan Frame
@@ -977,6 +992,8 @@
                             </button>
                         </div>
                         <div id="sell-isbn-status" class="hidden mt-2 text-[11px] font-bold px-2.5 py-1.5 rounded-lg border"></div>
+                        <!-- Live Price Comparison & Seller Offers Card inside Unified View -->
+                        <div id="sell-isbn-price-compare-container" class="hidden mt-3"></div>
                         <p class="text-[10px] text-blue-700 mt-1.5">Leave blank if the book has no barcode (old/local manuscript).</p>
                     </div>
 
@@ -1330,7 +1347,7 @@
         <i class="fa-solid fa-house text-base"></i>
         <span class="text-[10px] mt-0.5" data-i18n="nav_home">Home</span>
     </button>
-    <button onclick="switchTab('scan')" class="nav-tab flex flex-col items-center justify-center flex-1 py-1 text-slate-400 hover:text-blue-700 transition-colors" data-tab="scan">
+    <button type="button" onclick="openBarcodeScanner()" class="nav-tab flex flex-col items-center justify-center flex-1 py-1 text-slate-400 hover:text-blue-700 transition-colors" data-tab="scan">
         <i class="fa-solid fa-barcode text-base"></i>
         <span class="text-[10px] mt-0.5" data-i18n="nav_scan">Scan</span>
     </button>

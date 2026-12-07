@@ -4,13 +4,14 @@
    Caching static shell assets without breaking real-time APIs
 ======================================================== */
 
-const CACHE_NAME = 'bookzy-pwa-v1';
+const CACHE_NAME = 'bookzy-pwa-v2';
 
 // Static App Shell assets to cache for offline resilience and fast loads
 const STATIC_SHELL_ASSETS = [
     '/',
     '/static/css/app.css',
     '/static/js/app.js',
+    '/static/js/app.js?v=20261207',
     '/static/manifest.json',
     '/static/img/icons/icon-192x192.png',
     '/static/img/icons/icon-512x512.png',
@@ -65,8 +66,27 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 3. Static Shell Assets: Cache-first, falling back to network
+    // 3. Static Shell Assets: Network-first for JS/CSS (prevents stale scanner/UI), Cache-first for icons/images
     if (url.pathname.startsWith('/static/')) {
+        const isCodeAsset = url.pathname.endsWith('.js') || url.pathname.endsWith('.css');
+        if (isCodeAsset) {
+            event.respondWith(
+                fetch(request).then((networkResponse) => {
+                    if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+                        const responseToCache = networkResponse.clone();
+                        caches.open(CACHE_NAME).then((cache) => {
+                            cache.put(request, responseToCache);
+                        });
+                    }
+                    return networkResponse;
+                }).catch(() => {
+                    return caches.match(request).then((cachedResponse) => {
+                        return cachedResponse || new Response('', { status: 408, statusText: 'Asset Offline' });
+                    });
+                })
+            );
+            return;
+        }
         event.respondWith(
             caches.match(request).then((cachedResponse) => {
                 if (cachedResponse) {
