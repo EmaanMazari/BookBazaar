@@ -5,6 +5,7 @@ import random
 import logging
 import urllib.parse
 from decimal import Decimal
+from difflib import SequenceMatcher
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse, HttpResponse, FileResponse
@@ -12,7 +13,7 @@ from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.utils.text import slugify
 from django.utils import timezone
 from django.db import transaction, OperationalError
-from django.db.models import Q, Avg, Sum, Count, F
+from django.db.models import Q, Avg, Sum, Count, F, Case, When, IntegerField
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
@@ -1117,12 +1118,45 @@ def get_listing_detail(request, listing_id):
     return Response(serializer.data)
 
 
+def _collapse_repeated_chars(text):
+    """Normalize repeated consecutive characters (e.g. 'engineeeirng' -> 'engineirng')."""
+    return re.sub(r'(.)\1+', r'\1', text or '')
+
+
+def _fuzzy_token_similarity(query_tok, candidate_tok):
+    """
+    Compute typo-tolerant similarity ratio between two lowercase tokens using
+    difflib.SequenceMatcher on both raw and repeated-char-normalized forms.
+    """
+    if not query_tok or not candidate_tok:
+        return 0.0
+    if query_tok == candidate_tok:
+        return 1.0
+    if len(query_tok) >= 4 and (query_tok in candidate_tok or candidate_tok in query_tok):
+        return 0.92
+    q_norm = _collapse_repeated_chars(query_tok)
+    c_norm = _collapse_repeated_chars(candidate_tok)
+    if q_norm == c_norm:
+        return 0.95
+    if len(q_norm) >= 4 and len(c_norm) >= 4 and (q_norm in c_norm or c_norm in q_norm):
+        return 0.88
+    if len(query_tok) < 4 or len(candidate_tok) < 4:
+        return 0.0
+    raw_ratio = SequenceMatcher(None, query_tok, candidate_tok).ratio()
+    norm_ratio = SequenceMatcher(None, q_norm, c_norm).ratio()
+    return max(raw_ratio, norm_ratio)
+
+
 def filter_listings_by_search(queryset, q_raw):
     """
-    Smart multi-field case-insensitive search across:
-    - title, subject, category, education_board, grade_class, author, ISBN, descriptions, city, pickup_location
-    - Normalizes class queries automatically ('9', '9th', 'class 9', 'ninth' -> Grade 9; '10', '10th' -> Grade 10, etc.)
-    - Expands stream synonyms (e.g. 'fsc', 'ics', 'mbbs', 'bds', 'math', 'taleem', 'punjab', etc.)
+    Smart, typo-tolerant multi-field search across all active BookListing records:
+    - Queries ALL listings in queryset (never truncated before filtering).
+    - Partial-word & multi-word token matching across title, subject, category,
+      author, education_board, grade_class, city, ISBN, pickup_location, and description.
+    - Normalizes standalone grade queries ('9th', 'Class 9', etc.) and stream synonyms.
+    - Typo-tolerant fuzzy matching via repeated-character normalization +
+      difflib.SequenceMatcher (ratio >= 0.62) against title, subject, and author tokens.
+    - Ranks full matches highest, partial multi-word matches below, and newest (-created_at) first.
     """
     q = (q_raw or '').strip()
     if not q:
@@ -1155,7 +1189,7 @@ def filter_listings_by_search(queryset, q_raw):
         'math': ['math', 'maths', 'mathematics', 'calculus', 'algebra', 'geometry'],
     }
 
-    # 1. Standalone Class Query
+    # 1. Standalone Class Query (preserves strict grade exclusions)
     for grade, aliases in GRADE_TERMS.items():
         if q_lower in aliases:
             g_q = (
@@ -1183,51 +1217,132 @@ def filter_listings_by_search(queryset, q_raw):
                     return queryset.filter(g_q).exclude(book__title__icontains='Class 11').exclude(book__title__icontains='11th').exclude(book__title__icontains='1st Year').exclude(book__title__icontains='Part-1').exclude(book__title__icontains='Part 1').exclude(book__title__icontains='Part-I')
             return queryset.filter(g_q)
 
-    # 2. Multi-word / tokenized search across all fields
-    words = [w.strip() for w in re.split(r'\s+', q) if w.strip()]
-    combined_q = Q()
+    # 2. Multi-word, partial-word, and typo-tolerant fuzzy scoring across ALL rows in queryset
+    raw_words = [w.strip().lower() for w in re.split(r'\s+', q) if w.strip()]
+    # Deduplicate tokens while preserving order
+    words = list(dict.fromkeys(raw_words))
+    if not words:
+        return queryset
 
-    for word in words:
-        w_lower = word.lower()
-        word_q = (
-            Q(book__title__icontains=word) |
-            Q(book__subject__icontains=word) |
-            Q(book__category__icontains=word) |
-            Q(book__education_board__icontains=word) |
-            Q(book__grade_class__icontains=word) |
-            Q(book__author__icontains=word) |
-            Q(book__isbn__icontains=word) |
-            Q(book__description__icontains=word) |
-            Q(description__icontains=word) |
-            Q(city__icontains=word) |
-            Q(pickup_location__icontains=word)
+    all_candidates = list(queryset.select_related('book', 'seller').order_by('-created_at'))
+    scored_matches = []
+
+    for lst in all_candidates:
+        book = lst.book
+        title_l = (book.title or '').lower()
+        subject_l = (book.subject or '').lower()
+        category_l = (book.category or '').lower()
+        author_l = (book.author or '').lower()
+        board_l = (book.education_board or '').lower()
+        grade_l = (book.grade_class or '').lower()
+        city_l = (lst.city or '').lower()
+        isbn_l = (book.isbn or '').lower()
+        pickup_l = (lst.pickup_location or '').lower()
+        book_desc_l = (book.description or '').lower()
+        lst_desc_l = (lst.description or '').lower()
+
+        weighted_fields = (
+            (title_l, 32.0),
+            (subject_l, 24.0),
+            (author_l, 22.0),
+            (category_l, 18.0),
+            (board_l, 15.0),
+            (grade_l, 15.0),
+            (city_l, 15.0),
+            (isbn_l, 25.0),
+            (pickup_l, 8.0),
+            (book_desc_l, 8.0),
+            (lst_desc_l, 8.0),
         )
 
-        for grade, aliases in GRADE_TERMS.items():
-            if w_lower in aliases:
-                word_q |= (
-                    Q(book__title__icontains=f'Class {grade}') |
-                    Q(book__title__icontains=f'{grade}th') |
-                    Q(book__subject__icontains=f'Class {grade}') |
-                    Q(book__subject__icontains=f'{grade}th')
-                )
-                break
+        # Tokens for SequenceMatcher fuzzy comparison (title, subject, author + category/city)
+        fuzzy_tokens = re.findall(r'[a-z0-9]+', f"{title_l} {subject_l} {author_l}")
+        extra_fuzzy_tokens = re.findall(r'[a-z0-9]+', f"{category_l} {board_l} {grade_l} {city_l}")
 
-        for stream, aliases in STREAM_TERMS.items():
-            if w_lower in aliases or any(sa in w_lower for sa in aliases):
-                for sa in aliases:
-                    word_q |= (
-                        Q(book__title__icontains=sa) |
-                        Q(book__subject__icontains=sa) |
-                        Q(book__category__icontains=sa) |
-                        Q(book__education_board__icontains=sa) |
-                        Q(book__grade_class__icontains=sa)
-                    )
-                break
+        matched_tokens = 0
+        exact_tokens = 0
+        total_score = 0.0
 
-        combined_q &= word_q
+        for w in words:
+            best_token_score = 0.0
+            is_exact_substring = False
 
-    return queryset.filter(combined_q)
+            # Direct partial-word substring match across all fields
+            for field_text, weight in weighted_fields:
+                if field_text and w in field_text:
+                    is_exact_substring = True
+                    if weight > best_token_score:
+                        best_token_score = weight
+
+            # Grade / Stream synonym expansion
+            if not is_exact_substring:
+                for grade, aliases in GRADE_TERMS.items():
+                    if w in aliases:
+                        g_terms = (f'class {grade}', f'{grade}th', f'grade {grade}')
+                        if any(gt in title_l or gt in subject_l or gt in grade_l for gt in g_terms):
+                            best_token_score = max(best_token_score, 14.0)
+                        break
+
+                for _, aliases in STREAM_TERMS.items():
+                    if w in aliases or any(sa in w for sa in aliases):
+                        if any(
+                            sa in title_l or sa in subject_l or sa in category_l or sa in board_l or sa in grade_l
+                            for sa in aliases
+                        ):
+                            best_token_score = max(best_token_score, 12.0)
+                        break
+
+            # Typo-tolerant fuzzy match via SequenceMatcher (ratio >= 0.62)
+            if not is_exact_substring:
+                best_ratio = 0.0
+                for ct in fuzzy_tokens:
+                    r = _fuzzy_token_similarity(w, ct)
+                    if r > best_ratio:
+                        best_ratio = r
+                if best_ratio < 0.62:
+                    for ct in extra_fuzzy_tokens:
+                        r = _fuzzy_token_similarity(w, ct)
+                        if r > best_ratio:
+                            best_ratio = r
+                if best_ratio >= 0.62:
+                    best_token_score = max(best_token_score, round(best_ratio * 20.0, 2))
+
+            if best_token_score > 0:
+                matched_tokens += 1
+                if is_exact_substring:
+                    exact_tokens += 1
+                total_score += best_token_score
+
+        if matched_tokens == 0:
+            continue
+
+        phrase_bonus = 0.0
+        if q_lower in title_l:
+            phrase_bonus = 50.0
+        elif q_lower in subject_l or q_lower in author_l or q_lower in category_l:
+            phrase_bonus = 30.0
+
+        created_ts = lst.created_at.timestamp() if lst.created_at else 0.0
+        scored_matches.append((
+            matched_tokens,
+            exact_tokens,
+            phrase_bonus,
+            total_score,
+            created_ts,
+            lst.pk
+        ))
+
+    if not scored_matches:
+        return queryset.none()
+
+    # Rank: all-token matches first, then partial matches, then newest (-created_at)
+    scored_matches.sort(key=lambda item: (item[0], item[1], item[2], item[3], item[4]), reverse=True)
+    ranked_ids = [item[5] for item in scored_matches]
+    preserved_order = Case(
+        *[When(pk=pk, then=pos) for pos, pk in enumerate(ranked_ids)],
+        output_field=IntegerField()
+    )
+    return queryset.filter(pk__in=ranked_ids).order_by(preserved_order)
 
 
 @api_view(['GET'])
@@ -1235,7 +1350,7 @@ def filter_listings_by_search(queryset, q_raw):
 def get_listings(request):
     """
     Search and filter book listings:
-    - Search: title, author, ISBN, subject, grade class, education board, description
+    - Search: title, author, ISBN, subject, grade class, education board, description, city
     - Filter: category, city, condition, board, class, min/max price
     - Sort: cheapest, expensive, rating, newest
     """
@@ -1251,9 +1366,6 @@ def get_listings(request):
     sort_by = request.GET.get('sort', '').strip().lower()
 
     listings = Listing.objects.filter(status='active').select_related('book', 'seller')
-
-    if q:
-        listings = filter_listings_by_search(listings, q)
 
     if category and category not in ('All', 'All Books', 'All Categories'):
         if category == 'Kids & Children':
@@ -1342,14 +1454,17 @@ def get_listings(request):
         except Exception:
             pass
 
-    # Sorting: default is newest first (-created_at)
+    if q:
+        listings = filter_listings_by_search(listings, q)
+
+    # Sorting: when search query is present, preserve relevance ranking unless user picked price/rating sort
     if sort_by == 'cheapest':
         listings = listings.order_by('-is_sponsored', 'price', '-created_at')
     elif sort_by == 'expensive':
         listings = listings.order_by('-is_sponsored', '-price', '-created_at')
     elif sort_by == 'rating':
         listings = listings.order_by('-is_sponsored', '-seller__rating', '-created_at')
-    else:
+    elif not q:
         listings = listings.order_by('-created_at')
 
     serializer = ListingSerializer(listings, many=True, context={'request': request})

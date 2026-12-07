@@ -6036,7 +6036,171 @@ function setupEventListeners() {
     }
 }
 
+function collapseRepeatedChars(str) {
+    return String(str || '').toLowerCase().replace(/(.)\1+/g, '$1');
+}
+
+function sequenceMatcherRatio(a, b) {
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+    function longestMatch(l1, h1, l2, h2) {
+        let bestLen = 0, bestI = l1, bestJ = l2;
+        const dp = new Array(h2 - l2 + 1).fill(0);
+        for (let i = l1; i < h1; i++) {
+            let prev = 0;
+            for (let j = l2; j < h2; j++) {
+                const idx = j - l2 + 1;
+                const cur = dp[idx];
+                if (a[i] === b[j]) {
+                    const len = prev + 1;
+                    dp[idx] = len;
+                    if (len > bestLen) {
+                        bestLen = len;
+                        bestI = i - len + 1;
+                        bestJ = j - len + 1;
+                    }
+                } else {
+                    dp[idx] = 0;
+                }
+                prev = cur;
+            }
+        }
+        return [bestI, bestJ, bestLen];
+    }
+    function matchCount(l1, h1, l2, h2) {
+        if (l1 >= h1 || l2 >= h2) return 0;
+        const [i, j, size] = longestMatch(l1, h1, l2, h2);
+        if (size === 0) return 0;
+        return size + matchCount(l1, i, l2, j) + matchCount(i + size, h1, j + size, h2);
+    }
+    return (2.0 * matchCount(0, a.length, 0, b.length)) / (a.length + b.length);
+}
+
+function fuzzyTokenSimilarity(qTok, cTok) {
+    if (!qTok || !cTok) return 0;
+    if (qTok === cTok) return 1.0;
+    if (qTok.length >= 4 && (cTok.includes(qTok) || qTok.includes(cTok))) return 0.92;
+    const qNorm = collapseRepeatedChars(qTok);
+    const cNorm = collapseRepeatedChars(cTok);
+    if (qNorm === cNorm) return 0.95;
+    if (qNorm.length >= 4 && cNorm.length >= 4 && (cNorm.includes(qNorm) || qNorm.includes(cNorm))) return 0.88;
+    if (qTok.length < 4 || cTok.length < 4) return 0;
+    return Math.max(sequenceMatcherRatio(qTok, cTok), sequenceMatcherRatio(qNorm, cNorm));
+}
+
+function jsFuzzyFilterAndRankListings(listings, q, filters = {}) {
+    if (!Array.isArray(listings)) return [];
+    const { category = 'All', city = 'All', condition = 'All', board = 'All', gradeClass = 'All', sort = 'newest' } = filters;
+
+    let items = listings.filter(item => {
+        if (!item || !item.book) return false;
+        const b = item.book;
+        if (category && !['All', 'All Books', 'All Categories'].includes(category)) {
+            if (category === 'Free Study PDFs') {
+                if (!(item.is_free || parseFloat(item.price) === 0 || b.category === 'Free Study PDFs' || item.has_pdf)) return false;
+            } else if (category === 'Punjab Board') {
+                if (b.education_board !== 'Punjab Board' && !['Punjab Board', 'Punjab Textbooks (Primary to FSc)'].includes(b.category)) return false;
+            } else if (category === 'Federal Board') {
+                if (b.education_board !== 'Federal Board' && b.category !== 'Federal Board') return false;
+            } else if (category === 'Sindh & KPK') {
+                if (!['Sindh Board', 'KPK Board'].includes(b.education_board) && b.category !== 'Sindh & KPK') return false;
+            } else if (b.category !== category && !(b.category || '').toLowerCase().includes(category.toLowerCase())) {
+                return false;
+            }
+        }
+        if (city && city !== 'All' && city !== 'all' && (item.city || '').toLowerCase() !== city.toLowerCase()) return false;
+        if (condition && condition !== 'All' && item.condition !== condition) return false;
+        if (board && board !== 'All' && b.education_board !== board) return false;
+        if (gradeClass && gradeClass !== 'All' && b.grade_class !== gradeClass) return false;
+        return true;
+    });
+
+    const query = (q || '').trim().toLowerCase();
+    if (query) {
+        const words = [...new Set(query.split(/\s+/).filter(Boolean))];
+        const scored = [];
+        for (const item of items) {
+            const b = item.book || {};
+            const titleL = (b.title || '').toLowerCase();
+            const subjectL = (b.subject || '').toLowerCase();
+            const authorL = (b.author || '').toLowerCase();
+            const categoryL = (b.category || '').toLowerCase();
+            const boardL = (b.education_board || '').toLowerCase();
+            const gradeL = (b.grade_class || '').toLowerCase();
+            const cityL = (item.city || '').toLowerCase();
+            const isbnL = (b.isbn || '').toLowerCase();
+            const descL = `${b.description || ''} ${item.description || ''} ${item.pickup_location || ''}`.toLowerCase();
+
+            const weightedFields = [
+                [titleL, 32], [subjectL, 24], [authorL, 22], [categoryL, 18],
+                [boardL, 15], [gradeL, 15], [cityL, 15], [isbnL, 25], [descL, 8]
+            ];
+            const fuzzyTokens = `${titleL} ${subjectL} ${authorL}`.match(/[a-z0-9]+/g) || [];
+            const extraTokens = `${categoryL} ${boardL} ${gradeL} ${cityL}`.match(/[a-z0-9]+/g) || [];
+
+            let matchedTokens = 0;
+            let exactTokens = 0;
+            let totalScore = 0;
+
+            for (const w of words) {
+                let bestScore = 0;
+                let isExact = false;
+                for (const [text, weight] of weightedFields) {
+                    if (text && text.includes(w)) {
+                        isExact = true;
+                        if (weight > bestScore) bestScore = weight;
+                    }
+                }
+                if (!isExact) {
+                    let bestRatio = 0;
+                    for (const ct of fuzzyTokens) {
+                        const r = fuzzyTokenSimilarity(w, ct);
+                        if (r > bestRatio) bestRatio = r;
+                    }
+                    if (bestRatio < 0.62) {
+                        for (const ct of extraTokens) {
+                            const r = fuzzyTokenSimilarity(w, ct);
+                            if (r > bestRatio) bestRatio = r;
+                        }
+                    }
+                    if (bestRatio >= 0.62) {
+                        bestScore = bestRatio * 20;
+                    }
+                }
+                if (bestScore > 0) {
+                    matchedTokens += 1;
+                    if (isExact) exactTokens += 1;
+                    totalScore += bestScore;
+                }
+            }
+            if (matchedTokens > 0) {
+                const phraseBonus = titleL.includes(query) ? 50 : ((subjectL.includes(query) || authorL.includes(query)) ? 30 : 0);
+                scored.push({ item, matchedTokens, exactTokens, phraseBonus, totalScore });
+            }
+        }
+        scored.sort((a, b) =>
+            (b.matchedTokens - a.matchedTokens) ||
+            (b.exactTokens - a.exactTokens) ||
+            (b.phraseBonus - a.phraseBonus) ||
+            (b.totalScore - a.totalScore) ||
+            (new Date(b.item.created_at || 0) - new Date(a.item.created_at || 0))
+        );
+        items = scored.map(s => s.item);
+    }
+
+    if (sort === 'cheapest') {
+        items.sort((a, b) => parseFloat(a.price) - parseFloat(b.price));
+    } else if (sort === 'expensive') {
+        items.sort((a, b) => parseFloat(b.price) - parseFloat(a.price));
+    } else if (sort === 'rating') {
+        items.sort((a, b) => parseFloat(b.seller_rating || 0) - parseFloat(a.seller_rating || 0));
+    }
+    return items;
+}
+window.jsFuzzyFilterAndRankListings = jsFuzzyFilterAndRankListings;
+
 async function applyFilters(isImmediate = false) {
+    const reqSeq = (window._applyFiltersSeq = (window._applyFiltersSeq || 0) + 1);
     const searchInput = document.getElementById('search-input');
     const q = (searchInput?.value || '').trim();
     const clearBtn = document.getElementById('search-clear-input-btn');
@@ -6067,9 +6231,31 @@ async function applyFilters(isImmediate = false) {
 
     const url = `/api/listings/?search=${encodeURIComponent(q)}&category=${encodeURIComponent(cat)}&city=${encodeURIComponent(city)}&condition=${encodeURIComponent(cond)}&board=${encodeURIComponent(board)}&grade_class=${encodeURIComponent(gradeClass)}&sort=${encodeURIComponent(sort)}`;
 
+    let data = null;
     try {
         const res = await fetch(url);
-        const data = await res.json();
+        if (reqSeq !== window._applyFiltersSeq) return;
+        if (res.ok) {
+            data = await res.json();
+        }
+    } catch (e) {
+        console.warn("Search API failed, using JS fuzzy fallback:", e);
+    }
+
+    if (reqSeq !== window._applyFiltersSeq) return;
+
+    // JS fuzzy fallback if backend returned empty for a query or network failed
+    if ((!Array.isArray(data) || (q && data.length === 0)) && Array.isArray(STATE.allListings) && STATE.allListings.length > 0) {
+        const localFallback = jsFuzzyFilterAndRankListings(STATE.allListings, q, {
+            category: cat, city, condition: cond, board, gradeClass, sort
+        });
+        if (!Array.isArray(data) || localFallback.length > 0) {
+            data = localFallback;
+        }
+    }
+    if (!Array.isArray(data)) data = [];
+
+    try {
         STATE.listings = data;
 
         if (hasFilter) {

@@ -315,3 +315,66 @@ class AuthPersistenceAndPhoneNormalizationTests(TestCase):
             res = self.client.get(path)
             self.assertEqual(res.status_code, 200, f"Expected 200 for {path}, got {res.status_code}")
 
+    def test_typo_tolerant_and_partial_book_search(self):
+        """Verify newly published books, partial words, multi-word queries, and SequenceMatcher fuzzy typos all work"""
+        user = User.objects.create_user(username='search_seller', password='password123')
+        seller = UserProfile.objects.create(
+            user=user,
+            full_name='Search Seller',
+            phone_number='03119876543',
+            city='Multan'
+        )
+        book = Book.objects.create(
+            isbn='LOCAL-WEB-9991',
+            title='web engineeeirng mcqs',
+            author='Tariq Mahmood',
+            category='Engineering & IT',
+            education_board='Higher Education / University',
+            grade_class='Bachelor / BS / Undergrad',
+            subject='Web Engineering',
+            original_retail_price=Decimal('500.00'),
+        )
+        listing = Listing.objects.create(
+            book=book,
+            seller=seller,
+            condition='Good',
+            price=Decimal('250.00'),
+            city='Multan',
+            status='active'
+        )
+
+        for query in ['web', 'mcqs', 'web engineering mcqs']:
+            res = self.client.get('/api/listings/', {'search': query})
+            self.assertEqual(res.status_code, 200)
+            results = res.json()
+            returned_ids = [item['id'] for item in results]
+            self.assertIn(listing.id, returned_ids, f"Expected listing {listing.id} for query '{query}'")
+
+        # Verify reverse typo query against clean title
+        clean_book = Book.objects.create(
+            isbn='LOCAL-WEB-9992',
+            title='Web Engineering Notes',
+            author='Bilal Khan',
+            category='Engineering & IT',
+            education_board='Higher Education / University',
+            grade_class='Bachelor / BS / Undergrad',
+            subject='Software',
+            original_retail_price=Decimal('400.00'),
+        )
+        clean_listing = Listing.objects.create(
+            book=clean_book,
+            seller=seller,
+            condition='Good',
+            price=Decimal('200.00'),
+            city='Multan',
+            status='active'
+        )
+        res_typo = self.client.get('/api/listings/', {'search': 'web engineeeirng mcqs'})
+        self.assertEqual(res_typo.status_code, 200)
+        typo_ids = [item['id'] for item in res_typo.json()]
+        self.assertIn(listing.id, typo_ids)
+        self.assertIn(clean_listing.id, typo_ids)
+        # Exact 3-token match ("web engineeeirng mcqs") must rank ahead of 2-token partial match
+        self.assertLess(typo_ids.index(listing.id), typo_ids.index(clean_listing.id))
+
+
