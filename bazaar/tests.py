@@ -108,6 +108,26 @@ class BookBazaarAiTests(TestCase):
         self.assertEqual(data.get('suggested_price'), 2400)
         self.assertEqual(data.get('discount_percentage'), 20)
 
+    def test_ai_price_advisor_never_exceeds_user_mrp(self):
+        """Test AI Smart Price Advisor caps suggested price below Original MRP even for low MRP books"""
+        res_400 = self.client.get('/api/price-advisor/', {
+            'category': 'Medical & MBBS / BDS',
+            'condition': 'Brand New',
+            'original_price': '400'
+        })
+        self.assertEqual(res_400.status_code, 200)
+        self.assertEqual(res_400.json().get('suggested_price'), 320)
+
+        res_50 = self.client.get('/api/price-advisor/', {
+            'category': 'Engineering & IT',
+            'condition': 'Good',
+            'original_price': '50'
+        })
+        self.assertEqual(res_50.status_code, 200)
+        suggested_50 = res_50.json().get('suggested_price')
+        self.assertLessEqual(suggested_50, 50)
+        self.assertGreater(suggested_50, 0)
+
     def test_homepage_branding(self):
         """Test homepage contains Bookzy AI branding and AI sections with no developer labels or admin links"""
         response = self.client.get('/')

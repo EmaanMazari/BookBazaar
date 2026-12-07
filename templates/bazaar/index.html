@@ -902,20 +902,82 @@
                         </div>
                     </div>
 
-                    <!-- Step 1: ISBN Quick Scan helper -->
-                    <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-3 mb-4">
-                        <label class="block text-xs font-bold text-blue-950 mb-1">
-                            ISBN-13 / ISBN-10 (Auto-Fetch Details)
+                    <!-- Step 1: Prominent Live Scan ISBN Barcode Auto-Fill Card -->
+                    <div id="sell-isbn-autofill-card" class="bg-gradient-to-br from-blue-50 via-indigo-50/60 to-sky-50 border-2 border-blue-200 rounded-2xl p-3.5 mb-4 shadow-xs">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-2.5">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center text-sm shadow-xs shrink-0">
+                                    <i class="fa-solid fa-barcode"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-xs font-black text-blue-950">📷 Scan Book Barcode (Auto-Fill Details)</h3>
+                                    <p class="text-[11px] text-blue-800">Auto-fills Title, Author, ISBN, Category & Cover without changing your Sell / Donate choice.</p>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <button type="button" id="sell-scan-barcode-btn" onclick="toggleSellBarcodeScanner()"
+                                        class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold shadow-xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer">
+                                    <i class="fa-solid fa-camera" id="sell-scan-btn-icon"></i>
+                                    <span id="sell-scan-btn-text">📷 Scan Book Barcode (Auto-Fill Details)</span>
+                                </button>
+                                <label for="sell-barcode-file-input"
+                                       class="cursor-pointer px-3 py-2 bg-white hover:bg-blue-50 text-blue-800 border border-blue-300 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95">
+                                    <i class="fa-solid fa-image text-blue-600"></i>
+                                    <span>Barcode Photo</span>
+                                </label>
+                                <input type="file" id="sell-barcode-file-input" accept="image/*" class="hidden" onchange="handleSellBarcodeImageUpload(event)">
+                            </div>
+                        </div>
+
+                        <!-- Inline Collapsible Live Camera Scanner inside Sell / Donate Form -->
+                        <div id="sell-barcode-scanner-box" class="hidden mb-3 bg-slate-950 rounded-xl overflow-hidden border-2 border-blue-400/50 relative">
+                            <div class="relative h-52 sm:h-60 flex items-center justify-center">
+                                <video id="sell-scanner-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                                <img id="sell-scanner-preview-img" class="w-full h-full object-contain hidden" alt="Sell Barcode Preview">
+                                <div id="sell-scanner-laser" class="scanner-laser pointer-events-none"></div>
+                                <div class="absolute inset-x-8 sm:inset-x-20 inset-y-6 border border-blue-400/50 rounded-xl pointer-events-none flex flex-col justify-between p-2.5">
+                                    <div class="flex justify-between">
+                                        <span class="w-4 h-4 border-t-2 border-l-2 border-blue-400 rounded-tl"></span>
+                                        <span class="w-4 h-4 border-t-2 border-r-2 border-blue-400 rounded-tr"></span>
+                                    </div>
+                                    <div class="text-center">
+                                        <span class="text-[10px] text-blue-200 font-mono font-bold bg-black/70 py-0.5 px-2.5 rounded-full">ALIGN BOOK ISBN BARCODE</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="w-4 h-4 border-b-2 border-l-2 border-blue-400 rounded-bl"></span>
+                                        <span class="w-4 h-4 border-b-2 border-r-2 border-blue-400 rounded-br"></span>
+                                    </div>
+                                </div>
+                                <canvas id="sell-scanner-canvas" class="hidden"></canvas>
+                            </div>
+                            <div class="bg-slate-900 px-3 py-2 flex items-center justify-between gap-2">
+                                <button type="button" id="sell-capture-scan-btn" onclick="captureAndScanSellBarcode()"
+                                        class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95">
+                                    <i class="fa-solid fa-camera-retro"></i> Capture & Scan Frame
+                                </button>
+                                <button type="button" onclick="stopSellBarcodeScanner()"
+                                        class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-100 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all">
+                                    <i class="fa-solid fa-xmark"></i> Close Camera
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Quick Manual ISBN Input + Auto-Fill -->
+                        <label class="block text-[11px] font-bold text-blue-950 mb-1" for="sell-isbn-input">
+                            Quick ISBN-13 / ISBN-10 Lookup (Optional)
                         </label>
                         <div class="flex gap-2">
-                            <input type="text" id="sell-isbn-input" placeholder="e.g. 9780132350884" 
-                                   class="flex-1 px-3 py-1.5 bg-white border border-blue-300 rounded-lg text-xs font-mono text-slate-900 focus:ring-2 focus:ring-blue-500">
-                            <button type="button" onclick="autoFetchBookForSell(document.getElementById('sell-isbn-input').value)" 
-                                    class="px-3.5 py-1.5 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-xs font-bold transition-colors">
-                                Auto-Fill
+                            <input type="text" id="sell-isbn-input" placeholder="e.g. 9780132350884"
+                                   onkeydown="if(event.key==='Enter'){event.preventDefault(); autoFetchBookForSell(this.value);}"
+                                   class="flex-1 px-3 py-2 bg-white border border-blue-300 rounded-xl text-xs font-mono text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <button type="button" id="sell-isbn-autofill-btn" onclick="autoFetchBookForSell(document.getElementById('sell-isbn-input').value)"
+                                    class="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-extrabold transition-colors flex items-center gap-1.5 shrink-0 active:scale-95 cursor-pointer">
+                                <i class="fa-solid fa-wand-magic-sparkles text-[11px]"></i>
+                                <span>Auto-Fill</span>
                             </button>
                         </div>
-                        <p class="text-[10px] text-blue-700 mt-1">Leave blank if the book has no barcode (old/local manuscript).</p>
+                        <div id="sell-isbn-status" class="hidden mt-2 text-[11px] font-bold px-2.5 py-1.5 rounded-lg border"></div>
+                        <p class="text-[10px] text-blue-700 mt-1.5">Leave blank if the book has no barcode (old/local manuscript).</p>
                     </div>
 
                     <!-- Listing Form -->

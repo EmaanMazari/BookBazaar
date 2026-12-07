@@ -350,11 +350,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (sessionStorage.getItem('bookzy_open_sell_after_reload')) {
         sessionStorage.removeItem('bookzy_open_sell_after_reload');
         const pendingIsbn = sessionStorage.getItem('bookzy_pending_sell_isbn');
+        const pendingMode = sessionStorage.getItem('bookzy_pending_sell_mode');
+        sessionStorage.removeItem('bookzy_pending_sell_isbn');
+        sessionStorage.removeItem('bookzy_pending_sell_mode');
+        const isDonateMode = pendingMode === 'donate';
         if (pendingIsbn) {
-            sessionStorage.removeItem('bookzy_pending_sell_isbn');
-            setTimeout(() => prefillSellForm(pendingIsbn), 300);
+            setTimeout(() => prefillSellForm(pendingIsbn, isDonateMode), 300);
         } else {
-            setTimeout(() => openSellSection(), 300);
+            setTimeout(async () => {
+                await openSellSection();
+                if (typeof toggleSellFreeDonation === 'function') {
+                    toggleSellFreeDonation(isDonateMode);
+                }
+            }, 300);
         }
     }
 
@@ -733,6 +741,11 @@ function switchTab(tabId) {
     if (STATE.activeTab === 'scan' && tabId !== 'scan') {
         if (typeof stopCameraScanner === 'function') {
             stopCameraScanner();
+        }
+    }
+    if (STATE.activeTab === 'sell' && tabId !== 'sell') {
+        if (typeof stopSellBarcodeScanner === 'function') {
+            stopSellBarcodeScanner();
         }
     }
 
@@ -2454,12 +2467,24 @@ function renderScanResult(data) {
                     </div>
                 ` : ''}
 
-                <!-- CTA to List This Book for Sale -->
-                <div class="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between flex-wrap gap-2">
-                    <span class="text-xs text-slate-600">Have a copy of this book?</span>
-                    <button type="button" onclick="prefillSellForm('${book.isbn}')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 active:scale-95">
-                        <i class="fa-solid fa-circle-plus"></i> List This Book For Sale or Free Donation
-                    </button>
+                <!-- CTA to List This Book: Sell vs Donate Free -->
+                <div class="mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <span class="text-xs font-extrabold text-slate-800 block">Have a copy of this book?</span>
+                        <span class="text-[11px] text-slate-500">Choose whether to sell it or donate it free to a student.</span>
+                    </div>
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                        <button type="button" id="scan-sell-this-book-btn"
+                                onclick="prefillSellForm('${String(book.isbn || '').replace(/[^0-9X]/gi, '')}', false)"
+                                class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold transition-all shadow-sm flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
+                            <span>💰 Sell This Book</span>
+                        </button>
+                        <button type="button" id="scan-donate-free-btn"
+                                onclick="prefillSellForm('${String(book.isbn || '').replace(/[^0-9X]/gi, '')}', true)"
+                                class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold transition-all shadow-sm flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer">
+                            <span>🎁 Donate Free (Rs. 0)</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -3883,6 +3908,9 @@ async function handleAuthLogin(e) {
                 if (window.pendingSellIsbn) {
                     sessionStorage.setItem('bookzy_pending_sell_isbn', window.pendingSellIsbn);
                 }
+                if (window.pendingSellMode) {
+                    sessionStorage.setItem('bookzy_pending_sell_mode', window.pendingSellMode);
+                }
             }
             closeAuthModal();
             location.reload();
@@ -3975,6 +4003,9 @@ async function handleAuthRegister(e) {
                 sessionStorage.setItem('bookzy_open_sell_after_reload', 'true');
                 if (window.pendingSellIsbn) {
                     sessionStorage.setItem('bookzy_pending_sell_isbn', window.pendingSellIsbn);
+                }
+                if (window.pendingSellMode) {
+                    sessionStorage.setItem('bookzy_pending_sell_mode', window.pendingSellMode);
                 }
             }
             closeAuthModal();
@@ -4758,10 +4789,140 @@ async function handleSellerDealResponse(responseType) {
 window.handleSellerDealResponse = handleSellerDealResponse;
 
 // Selling Flow with Multipart Image Upload & Interstitial Ad
-async function prefillSellForm(isbn) {
+function setSellIsbnStatus(message, tone = 'info') {
+    const el = document.getElementById('sell-isbn-status');
+    if (!el) return;
+    if (!message) {
+        el.classList.add('hidden');
+        el.innerHTML = '';
+        return;
+    }
+    const toneClasses = {
+        info: 'bg-blue-50 text-blue-800 border-blue-200',
+        success: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        warn: 'bg-amber-50 text-amber-800 border-amber-200',
+        error: 'bg-rose-50 text-rose-800 border-rose-200'
+    };
+    el.className = `mt-2 text-[11px] font-bold px-2.5 py-1.5 rounded-lg border ${toneClasses[tone] || toneClasses.info}`;
+    el.innerHTML = message;
+    el.classList.remove('hidden');
+}
+window.setSellIsbnStatus = setSellIsbnStatus;
+
+function selectSellDropdownSmart(selectEl, targetValue, fallbackValue) {
+    if (!selectEl) return;
+    const raw = (targetValue || '').trim();
+    const categoryAliases = {
+        'Software Engineering': 'Engineering & IT',
+        'Computer Science & IT': 'Engineering & IT',
+        'Electrical & Mechanical Eng.': 'Engineering & IT',
+        'Medical & MBBS / BDS': 'Medical & MBBS',
+        'Urdu Literature & Novels': 'Novels & Literature',
+        'General Fiction & Non-Fiction': 'Fiction & Novels',
+        'Novels': 'Fiction & Novels',
+        'Fiction': 'Fiction & Novels',
+        'Story Books': 'Kids & Children',
+        'Punjab Textbooks (Primary to FSc)': 'Punjab Board'
+    };
+
+    const candidates = [];
+    if (raw) candidates.push(raw);
+    if (raw && categoryAliases[raw]) candidates.push(categoryAliases[raw]);
+    if (fallbackValue) candidates.push(fallbackValue);
+
+    const options = Array.from(selectEl.options);
+    for (const candidate of candidates) {
+        const lower = candidate.toLowerCase();
+        const exact = options.find(o => o.value.toLowerCase() === lower || o.text.toLowerCase() === lower);
+        if (exact) {
+            selectEl.value = exact.value;
+            return;
+        }
+        const partial = options.find(o =>
+            o.value.toLowerCase().includes(lower) ||
+            lower.includes(o.value.toLowerCase()) ||
+            o.text.toLowerCase().includes(lower)
+        );
+        if (partial) {
+            selectEl.value = partial.value;
+            return;
+        }
+    }
+}
+
+function applyBookDataToSellForm(b) {
+    if (!b) return;
+    const isFreeNow = Boolean(document.getElementById('sell-is-free-toggle')?.checked);
+
+    const isbnEl = document.getElementById('sell-isbn-input');
+    if (isbnEl && b.isbn) isbnEl.value = b.isbn;
+
+    const titleEl = document.getElementById('sell-title-input');
+    if (titleEl) titleEl.value = b.title || '';
+
+    const authorEl = document.getElementById('sell-author-input');
+    if (authorEl) authorEl.value = b.author || '';
+
+    const subjectEl = document.getElementById('sell-subject-input');
+    if (subjectEl) subjectEl.value = b.subject || '';
+
+    const boardEl = document.getElementById('sell-board-select');
+    selectSellDropdownSmart(boardEl, b.education_board, 'Higher Education / University');
+
+    const classEl = document.getElementById('sell-class-select');
+    selectSellDropdownSmart(classEl, b.grade_class, 'Bachelor / BS / Undergrad');
+
+    const catEl = document.getElementById('sell-category-select');
+    let catTarget = b.category || '';
+    if (catTarget === 'FSc / Matric / O & A Level') {
+        const bBoard = (b.education_board || '').toLowerCase();
+        if (bBoard.includes('punjab')) catTarget = 'Punjab Board';
+        else if (bBoard.includes('federal')) catTarget = 'Federal Board';
+        else if (bBoard.includes('sindh') || bBoard.includes('kpk')) catTarget = 'Sindh & KPK';
+        else catTarget = 'Punjab Board';
+    }
+    selectSellDropdownSmart(catEl, catTarget, 'University / Higher Ed');
+
+    const photoInput = document.getElementById('sell-photo-input');
+    if (photoInput) photoInput.value = b.cover_image || '';
+
+    // Show auto-filled cover image preview if user has not manually picked a local photo
+    if (b.cover_image && !window.currentBookPhotoFile) {
+        const preview = document.getElementById('sell-image-preview');
+        const img = document.getElementById('sell-preview-img');
+        const filenameEl = document.getElementById('sell-preview-filename');
+        const metaEl = document.getElementById('sell-preview-meta');
+        if (img) img.src = b.cover_image;
+        if (filenameEl) filenameEl.textContent = (b.title ? `${b.title.slice(0, 32)} Cover` : 'Scanned Book Cover');
+        if (metaEl) metaEl.textContent = 'Auto-filled from ISBN metadata';
+        if (preview) preview.classList.remove('hidden');
+    }
+
+    if (b.original_retail_price && parseFloat(b.original_retail_price) > 0) {
+        const mrpInput = document.getElementById('sell-original-price-input');
+        if (mrpInput) mrpInput.value = parseFloat(b.original_retail_price).toFixed(0);
+    }
+
+    // Preserve user's Sell vs Donate Free choice explicitly
+    toggleSellFreeDonation(isFreeNow);
+    if (typeof updateAiPriceAdvisor === 'function') {
+        updateAiPriceAdvisor();
+    }
+    if (!isFreeNow) {
+        const priceInput = document.getElementById('sell-price-input');
+        if (priceInput && (!priceInput.value || parseFloat(priceInput.value) === 0)) {
+            priceInput.value = CURRENT_AI_SUGGESTED_PRICE || 500;
+        }
+    }
+}
+window.applyBookDataToSellForm = applyBookDataToSellForm;
+
+async function prefillSellForm(isbn, isDonation = false) {
+    const donateMode = Boolean(isDonation);
     if (!STATE.currentUser) {
         window.openSellAfterAuth = true;
         window.pendingSellIsbn = isbn;
+        window.pendingSellMode = donateMode ? 'donate' : 'sell';
         openAuthModal('register', 'Sign in or create your free Student Seller account (Name, Contact & City) to list books and manage orders.');
         return;
     }
@@ -4770,39 +4931,276 @@ async function prefillSellForm(isbn) {
         if (isLocked) return;
     }
     switchTab('sell');
+    toggleSellFreeDonation(donateMode);
+
+    const cleanIsbn = String(isbn || '').trim().replace(/[^0-9X]/gi, '');
     const input = document.getElementById('sell-isbn-input');
     if (input) {
-        input.value = isbn;
-        autoFetchBookForSell(isbn);
+        input.value = cleanIsbn;
+    }
+
+    // Apply cached scan result immediately if it matches the clicked book
+    if (STATE.currentScanResult && STATE.currentScanResult.book) {
+        const cachedIsbn = String(STATE.currentScanResult.book.isbn || '').replace(/[^0-9X]/gi, '');
+        if (!cleanIsbn || cachedIsbn === cleanIsbn) {
+            applyBookDataToSellForm(STATE.currentScanResult.book);
+            setSellIsbnStatus(`<i class="fa-solid fa-circle-check"></i> Auto-filled "${STATE.currentScanResult.book.title}" (${donateMode ? 'Donate Free Rs. 0' : 'Sell Mode'}).`, 'success');
+            return;
+        }
+    }
+
+    if (cleanIsbn) {
+        await autoFetchBookForSell(cleanIsbn);
     }
 }
+window.prefillSellForm = prefillSellForm;
 
 async function autoFetchBookForSell(isbn) {
-    if (!isbn) return;
+    const cleanIsbn = String(isbn || '').trim().replace(/[^0-9X]/gi, '');
+    if (!cleanIsbn) {
+        setSellIsbnStatus(`<i class="fa-solid fa-triangle-exclamation"></i> Please enter or scan a valid 10 or 13 digit ISBN.`, 'warn');
+        return;
+    }
+
+    const isbnEl = document.getElementById('sell-isbn-input');
+    if (isbnEl && isbnEl.value !== cleanIsbn) isbnEl.value = cleanIsbn;
+
+    // Remember user's current Sell vs Donate mode before async fetch
+    const preserveDonateMode = Boolean(document.getElementById('sell-is-free-toggle')?.checked);
+    setSellIsbnStatus(`<i class="fa-solid fa-spinner fa-spin"></i> Looking up ISBN <span class="font-mono">${cleanIsbn}</span>...`, 'info');
+
     try {
-        const res = await fetch(`/api/books/scan/?isbn=${encodeURIComponent(isbn)}`);
+        const res = await fetch(`/api/books/scan/?isbn=${encodeURIComponent(cleanIsbn)}`);
         const data = await res.json();
-        if (data && data.book) {
-            const b = data.book;
-            document.getElementById('sell-title-input').value = b.title || '';
-            document.getElementById('sell-author-input').value = b.author || '';
-            document.getElementById('sell-category-select').value = b.category || 'Software Engineering';
-            document.getElementById('sell-board-select').value = b.education_board || 'Higher Education / University';
-            document.getElementById('sell-class-select').value = b.grade_class || 'Bachelor / BS / Undergrad';
-            document.getElementById('sell-subject-input').value = b.subject || '';
-            document.getElementById('sell-photo-input').value = b.cover_image || '';
-            if (b.original_retail_price) {
-                const mrpInput = document.getElementById('sell-original-price-input');
-                if (mrpInput) mrpInput.value = parseFloat(b.original_retail_price).toFixed(0);
+        if (res.ok && data && data.book) {
+            STATE.currentScanResult = data;
+            // Ensure mode wasn't changed unexpectedly and restore before applying
+            const toggle = document.getElementById('sell-is-free-toggle');
+            if (toggle && toggle.checked !== preserveDonateMode) {
+                toggle.checked = preserveDonateMode;
             }
-            if (typeof updateAiPriceAdvisor === 'function') {
-                updateAiPriceAdvisor();
-            }
+            applyBookDataToSellForm(data.book);
+            setSellIsbnStatus(`<i class="fa-solid fa-circle-check"></i> Auto-filled "${data.book.title}" by ${data.book.author || 'Unknown Author'}!`, 'success');
+        } else {
+            setSellIsbnStatus(`<i class="fa-solid fa-circle-info"></i> ${data.error || 'No catalog match for this ISBN. Please fill Title & Author manually.'}`, 'warn');
         }
     } catch (e) {
         console.warn("Could not prefill", e);
+        setSellIsbnStatus(`<i class="fa-solid fa-circle-xmark"></i> Network error looking up ISBN. Please fill details manually.`, 'error');
     }
 }
+window.autoFetchBookForSell = autoFetchBookForSell;
+
+// ==========================================
+// INLINE SELL FORM BARCODE SCANNER
+// ==========================================
+window._sellBarcodeStream = null;
+window._sellBarcodeInterval = null;
+
+async function toggleSellBarcodeScanner() {
+    if (window._sellBarcodeStream) {
+        stopSellBarcodeScanner();
+    } else {
+        await startSellBarcodeScanner();
+    }
+}
+window.toggleSellBarcodeScanner = toggleSellBarcodeScanner;
+
+async function startSellBarcodeScanner() {
+    // Stop main tab camera if running to avoid camera hardware lock
+    if (typeof stopCameraScanner === 'function') {
+        stopCameraScanner();
+    }
+
+    const box = document.getElementById('sell-barcode-scanner-box');
+    const video = document.getElementById('sell-scanner-video');
+    const previewImg = document.getElementById('sell-scanner-preview-img');
+    const btnText = document.getElementById('sell-scan-btn-text');
+    const btnIcon = document.getElementById('sell-scan-btn-icon');
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setSellIsbnStatus(`<i class="fa-solid fa-triangle-exclamation"></i> Live camera not supported here. Upload a barcode photo or enter ISBN manually.`, 'warn');
+        return;
+    }
+
+    if (box) box.classList.remove('hidden');
+    if (previewImg) previewImg.classList.add('hidden');
+    if (video) video.classList.remove('hidden');
+    setSellIsbnStatus(`<i class="fa-solid fa-spinner fa-spin"></i> Starting camera for ISBN barcode scan...`, 'info');
+
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+        });
+        window._sellBarcodeStream = stream;
+        if (video) {
+            video.srcObject = stream;
+            await video.play().catch(() => {});
+        }
+        if (btnText) btnText.textContent = 'Stop Barcode Camera';
+        if (btnIcon) btnIcon.className = 'fa-solid fa-video-slash';
+        setSellIsbnStatus(`<i class="fa-solid fa-camera"></i> Camera active — align the book's ISBN barcode inside the frame.`, 'info');
+
+        if (!STATE.barcodeDetector && 'BarcodeDetector' in window && typeof initBarcodeDetector === 'function') {
+            await initBarcodeDetector();
+        }
+
+        if (window._sellBarcodeInterval) clearInterval(window._sellBarcodeInterval);
+        window._sellBarcodeInterval = setInterval(async () => {
+            if (!window._sellBarcodeStream || !video || video.readyState < 2) return;
+            if (STATE.barcodeDetector) {
+                try {
+                    const barcodes = await STATE.barcodeDetector.detect(video);
+                    if (barcodes && barcodes.length > 0) {
+                        const clean = (barcodes[0].rawValue || '').replace(/[^0-9X]/gi, '');
+                        if (clean.length >= 10) {
+                            onSellBarcodeDetected(clean);
+                            return;
+                        }
+                    }
+                } catch (e) {}
+            }
+            const canvas = document.getElementById('sell-scanner-canvas');
+            if (canvas && typeof decodeBarcodeFromCanvas === 'function') {
+                try {
+                    canvas.width = Math.min(video.videoWidth || 640, 640);
+                    canvas.height = Math.min(video.videoHeight || 480, 480);
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    if (ctx) {
+                        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                        const decoded = decodeBarcodeFromCanvas(canvas);
+                        if (decoded && decoded.length >= 10) {
+                            onSellBarcodeDetected(decoded);
+                        }
+                    }
+                } catch (e) {}
+            }
+        }, 280);
+    } catch (err) {
+        console.warn('Sell barcode camera failed:', err);
+        stopSellBarcodeScanner();
+        setSellIsbnStatus(`<i class="fa-solid fa-triangle-exclamation"></i> Camera unavailable (${err.name || 'Permission denied'}). Upload a barcode photo or enter ISBN manually.`, 'warn');
+    }
+}
+window.startSellBarcodeScanner = startSellBarcodeScanner;
+
+function stopSellBarcodeScanner() {
+    if (window._sellBarcodeInterval) {
+        clearInterval(window._sellBarcodeInterval);
+        window._sellBarcodeInterval = null;
+    }
+    if (window._sellBarcodeStream) {
+        window._sellBarcodeStream.getTracks().forEach(t => t.stop());
+        window._sellBarcodeStream = null;
+    }
+    const video = document.getElementById('sell-scanner-video');
+    if (video) video.srcObject = null;
+    const box = document.getElementById('sell-barcode-scanner-box');
+    if (box) box.classList.add('hidden');
+    const btnText = document.getElementById('sell-scan-btn-text');
+    const btnIcon = document.getElementById('sell-scan-btn-icon');
+    if (btnText) btnText.textContent = '📷 Scan Book Barcode (Auto-Fill Details)';
+    if (btnIcon) btnIcon.className = 'fa-solid fa-camera';
+}
+window.stopSellBarcodeScanner = stopSellBarcodeScanner;
+
+function onSellBarcodeDetected(isbn) {
+    stopSellBarcodeScanner();
+    const isbnInput = document.getElementById('sell-isbn-input');
+    if (isbnInput) isbnInput.value = isbn;
+    autoFetchBookForSell(isbn);
+}
+
+async function captureAndScanSellBarcode() {
+    const video = document.getElementById('sell-scanner-video');
+    const canvas = document.getElementById('sell-scanner-canvas');
+    if (!video || !canvas || video.readyState < 2) {
+        setSellIsbnStatus(`<i class="fa-solid fa-triangle-exclamation"></i> Camera warming up, try again in a second.`, 'warn');
+        return;
+    }
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    if (!STATE.barcodeDetector && 'BarcodeDetector' in window && typeof initBarcodeDetector === 'function') {
+        await initBarcodeDetector();
+    }
+    if (STATE.barcodeDetector) {
+        try {
+            const barcodes = await STATE.barcodeDetector.detect(canvas);
+            if (barcodes && barcodes.length > 0) {
+                const clean = (barcodes[0].rawValue || '').replace(/[^0-9X]/gi, '');
+                if (clean.length >= 10) {
+                    onSellBarcodeDetected(clean);
+                    return;
+                }
+            }
+        } catch (e) {}
+    }
+    if (typeof decodeBarcodeFromCanvas === 'function') {
+        const decoded = decodeBarcodeFromCanvas(canvas);
+        if (decoded && decoded.length >= 10) {
+            onSellBarcodeDetected(decoded);
+            return;
+        }
+    }
+    setSellIsbnStatus(`<i class="fa-solid fa-circle-question"></i> No barcode detected in frame. Move closer to the barcode or type ISBN manually.`, 'warn');
+}
+window.captureAndScanSellBarcode = captureAndScanSellBarcode;
+
+async function handleSellBarcodeImageUpload(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    stopSellBarcodeScanner();
+    setSellIsbnStatus(`<i class="fa-solid fa-spinner fa-spin"></i> Reading barcode from uploaded image (${file.name})...`, 'info');
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const img = new Image();
+        img.onload = async () => {
+            const canvas = document.getElementById('sell-scanner-canvas');
+            if (canvas) {
+                canvas.width = img.naturalWidth || img.width;
+                canvas.height = img.naturalHeight || img.height;
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                ctx.drawImage(img, 0, 0);
+            }
+            if (!STATE.barcodeDetector && 'BarcodeDetector' in window && typeof initBarcodeDetector === 'function') {
+                await initBarcodeDetector();
+            }
+            if (STATE.barcodeDetector) {
+                try {
+                    const barcodes = await STATE.barcodeDetector.detect(img);
+                    if (barcodes && barcodes.length > 0) {
+                        const clean = (barcodes[0].rawValue || '').replace(/[^0-9X]/gi, '');
+                        if (clean.length >= 10) {
+                            onSellBarcodeDetected(clean);
+                            return;
+                        }
+                    }
+                } catch (err) {}
+            }
+            if (canvas && typeof decodeBarcodeFromCanvas === 'function') {
+                const decoded = decodeBarcodeFromCanvas(canvas);
+                if (decoded && decoded.length >= 10) {
+                    onSellBarcodeDetected(decoded);
+                    return;
+                }
+            }
+            const filenameMatch = file.name.match(/(97[89][0-9]{10}|[0-9]{10})/);
+            if (filenameMatch) {
+                onSellBarcodeDetected(filenameMatch[1]);
+                return;
+            }
+            setSellIsbnStatus(`<i class="fa-solid fa-triangle-exclamation"></i> Could not auto-detect barcode from photo. Please type the ISBN printed on the book.`, 'warn');
+            document.getElementById('sell-isbn-input')?.focus();
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+window.handleSellBarcodeImageUpload = handleSellBarcodeImageUpload;
 
 function toggleSellFreeDonation(isFree) {
     const toggle = document.getElementById('sell-is-free-toggle');
@@ -4816,13 +5214,18 @@ function toggleSellFreeDonation(isFree) {
     const priceSublabel = document.getElementById('sell-price-sublabel');
     const submitText = document.getElementById('sell-submit-text');
     const advisorInsight = document.getElementById('ai-price-insight');
-    const advisorNum = document.getElementById('ai-price-num');
     const applyBtn = document.getElementById('apply-ai-price-btn');
+
+    if (priceWrapper) {
+        priceWrapper.classList.remove('hidden');
+    }
 
     if (isFree) {
         if (priceInput) {
             priceInput.value = 0;
             priceInput.readOnly = true;
+            priceInput.required = false;
+            priceInput.min = '0';
             priceInput.classList.add('bg-emerald-50', 'text-emerald-700', 'font-black');
         }
         if (priceLabel) priceLabel.textContent = "🎁 Free Community Donation (Rs. 0)";
@@ -4832,9 +5235,8 @@ function toggleSellFreeDonation(isFree) {
             priceWrapper.classList.add('from-emerald-50', 'to-teal-50', 'border-emerald-300');
         }
         if (submitText) submitText.textContent = "🎁 List Book as Free Donation (Rs. 0)";
-        if (advisorNum) advisorNum.textContent = "Rs. 0";
         if (advisorInsight) {
-            advisorInsight.innerHTML = `AI Advisor: <span class="font-bold text-emerald-300">Free Community Giveaway (Rs. 0)</span> — Promoted with #1 priority on homepage!`;
+            advisorInsight.innerHTML = `AI Advisor: <span class="font-bold text-emerald-300" id="ai-price-num">Rs. 0</span> (Free Community Giveaway — Promoted with #1 priority on homepage!)`;
         }
         if (applyBtn) applyBtn.classList.add('hidden');
         const pdfBox = document.getElementById('sell-pdf-upload-box');
@@ -4846,8 +5248,15 @@ function toggleSellFreeDonation(isFree) {
     } else {
         if (priceInput) {
             priceInput.readOnly = false;
+            priceInput.required = true;
+            priceInput.min = '1';
             priceInput.classList.remove('bg-emerald-50', 'text-emerald-700');
-            if (priceInput.value == 0) priceInput.value = CURRENT_AI_SUGGESTED_PRICE || 500;
+        }
+        if (typeof updateAiPriceAdvisor === 'function') {
+            updateAiPriceAdvisor();
+        }
+        if (priceInput && (priceInput.value == 0 || priceInput.value === '')) {
+            priceInput.value = CURRENT_AI_SUGGESTED_PRICE || 500;
         }
         if (priceLabel) priceLabel.textContent = "Your Selling Price (PKR) *";
         if (priceSublabel) priceSublabel.textContent = "You keep 100% of this amount";
@@ -4856,10 +5265,6 @@ function toggleSellFreeDonation(isFree) {
             priceWrapper.classList.remove('from-emerald-50', 'to-teal-50', 'border-emerald-300');
         }
         if (submitText) submitText.textContent = "Publish Book for Sale";
-        if (advisorNum) advisorNum.textContent = `Rs. ${CURRENT_AI_SUGGESTED_PRICE || 680}`;
-        if (advisorInsight) {
-            advisorInsight.innerHTML = `AI Suggested Price: <span class="font-bold text-amber-300" id="ai-price-num">Rs. ${CURRENT_AI_SUGGESTED_PRICE || 680}</span> (Optimal for fast sale in 'Good' condition)`;
-        }
         if (applyBtn) applyBtn.classList.remove('hidden');
         const pdfBox = document.getElementById('sell-pdf-upload-box');
         if (pdfBox) {
@@ -4869,6 +5274,7 @@ function toggleSellFreeDonation(isFree) {
         }
     }
 }
+window.toggleSellFreeDonation = toggleSellFreeDonation;
 
 // ==========================================
 // SELL FORM: BOOK PHOTO CAMERA & GALLERY
@@ -5214,12 +5620,20 @@ async function handleCreateListingSubmit(e) {
         if (authorEl) authorEl.value = authorVal;
     }
 
+    const priceInputEl = document.getElementById('sell-price-input');
+    const rawSellPrice = parseFloat(priceInputEl?.value || '');
+    if (!isFree && (!Number.isFinite(rawSellPrice) || rawSellPrice <= 0)) {
+        alert("Please enter a valid selling price (greater than Rs. 0), or toggle 'Donate This Book for Free (Rs. 0)'.");
+        if (priceInputEl) priceInputEl.focus();
+        return;
+    }
+
     const formData = form ? new FormData(form) : new FormData();
     formData.set('seller_id', STATE.currentUser.id);
     formData.set('isbn', (document.getElementById('sell-isbn-input')?.value || '').trim());
     formData.set('title', titleVal);
     formData.set('author', authorVal);
-    formData.set('price', isFree ? '0' : (document.getElementById('sell-price-input')?.value || '0'));
+    formData.set('price', isFree ? '0' : String(rawSellPrice));
     formData.set('is_free', isFree ? 'true' : 'false');
     formData.set('target_age_group', targetAgeGroup);
     formData.set('condition', document.getElementById('sell-condition-select')?.value || 'Good');
@@ -5283,10 +5697,14 @@ async function handleCreateListingSubmit(e) {
                 } catch (err) {}
             }
 
-            // Clean up photo preview, pdf input, and form
+            // Clean up photo preview, pdf input, barcode scanner, and form
             removeBookPhoto();
             clearSellPdfSelection();
             clearSellPdfError();
+            if (typeof stopSellBarcodeScanner === 'function') stopSellBarcodeScanner();
+            if (typeof setSellIsbnStatus === 'function') setSellIsbnStatus('');
+            const sellIsbnEl = document.getElementById('sell-isbn-input');
+            if (sellIsbnEl) sellIsbnEl.value = '';
             const copyrightCheckbox = document.getElementById('sell-pdf-copyright-confirm');
             if (copyrightCheckbox) copyrightCheckbox.checked = false;
             const copyrightLabel = document.getElementById('sell-pdf-copyright-label');
@@ -5950,21 +6368,20 @@ function updateAiPriceAdvisor() {
     const conditionSelect = document.getElementById('sell-condition-select');
     const categorySelect = document.getElementById('sell-category-select');
     const originalPriceInput = document.getElementById('sell-original-price-input');
-    const priceNumEl = document.getElementById('ai-price-num');
     const insightEl = document.getElementById('ai-price-insight');
 
-    if (!conditionSelect || !priceNumEl || !insightEl) return;
+    if (!conditionSelect || !insightEl) return;
 
     if (isFree) {
         CURRENT_AI_SUGGESTED_PRICE = 0;
-        priceNumEl.textContent = 'Rs. 0';
-        insightEl.innerHTML = `AI Advisor: <span class="font-bold text-emerald-300">Free Community Giveaway (Rs. 0)</span> — Promoted with #1 priority on homepage!`;
+        insightEl.innerHTML = `AI Advisor: <span class="font-bold text-emerald-300" id="ai-price-num">Rs. 0</span> (Free Community Giveaway — Promoted with #1 priority on homepage!)`;
         return;
     }
 
     const condition = conditionSelect.value || 'Good';
     const category = categorySelect ? categorySelect.value : '';
-    const userOriginalPrice = originalPriceInput ? parseFloat(originalPriceInput.value) : 0;
+    const parsedMrp = originalPriceInput ? parseFloat(originalPriceInput.value) : NaN;
+    const hasUserMrp = Number.isFinite(parsedMrp) && parsedMrp > 0;
     const title = titleInput ? titleInput.value.toLowerCase() : '';
 
     // Category retail benchmarks in PKR
@@ -5993,8 +6410,8 @@ function updateAiPriceAdvisor() {
     };
 
     let baseRetail = 1500;
-    if (userOriginalPrice && userOriginalPrice > 0) {
-        baseRetail = userOriginalPrice;
+    if (hasUserMrp) {
+        baseRetail = parsedMrp;
     } else if (benchmarks[category]) {
         baseRetail = benchmarks[category];
     } else if (title.includes('physics') || title.includes('chemistry') || title.includes('biology')) {
@@ -6014,11 +6431,23 @@ function updateAiPriceAdvisor() {
     };
 
     const factor = factors[condition] || 0.50;
-    const calculated = Math.max(50, Math.round((baseRetail * factor) / 10) * 10);
+    let calculated = Math.round((baseRetail * factor) / 10) * 10;
+
+    if (hasUserMrp) {
+        // Sanity check: NEVER suggest a resale price higher than user's entered Original MRP
+        const maxResaleCap = parsedMrp >= 20 ? Math.floor(parsedMrp * 0.85) : Math.floor(parsedMrp);
+        if (calculated <= 0) {
+            calculated = Math.max(1, Math.round(parsedMrp * factor));
+        }
+        calculated = Math.max(1, Math.min(calculated, Math.floor(parsedMrp), Math.max(1, maxResaleCap)));
+    } else {
+        calculated = Math.max(50, calculated);
+    }
+
     CURRENT_AI_SUGGESTED_PRICE = calculated;
 
-    priceNumEl.textContent = `Rs. ${calculated}`;
-    insightEl.innerHTML = `AI Suggested Price: <span class="font-bold text-amber-300">Rs. ${calculated}</span> (Optimal for fast sale in '${condition}' condition)`;
+    const mrpNote = hasUserMrp ? ` — ${Math.round((calculated / parsedMrp) * 100)}% of Rs. ${Math.round(parsedMrp)} MRP` : '';
+    insightEl.innerHTML = `AI Suggested Price: <span class="font-bold text-amber-300" id="ai-price-num">Rs. ${calculated}</span> (Optimal for fast sale in '${condition}' condition${mrpNote})`;
 }
 
 function applyAiSuggestedPrice() {

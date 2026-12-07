@@ -4506,14 +4506,16 @@ def get_ai_price_advice(request):
     }
 
     base_mrp = 1200.0
+    user_mrp = None
     if raw_mrp:
         try:
             val = float(raw_mrp)
             if val > 0:
+                user_mrp = val
                 base_mrp = val
         except Exception:
             pass
-    elif category in category_benchmarks:
+    if user_mrp is None and category in category_benchmarks:
         base_mrp = category_benchmarks[category]
 
     # Condition depreciation factor
@@ -4525,7 +4527,13 @@ def get_ai_price_advice(request):
     }
     factor = condition_factors.get(condition, 0.50)
     suggested_price = int(round((base_mrp * factor) / 10.0) * 10)
-    if suggested_price < 80:
+    if user_mrp is not None:
+        # Sanity check: resale suggestion must NEVER exceed user's entered Original MRP
+        max_resale_cap = int(user_mrp * 0.85) if user_mrp >= 20 else int(user_mrp)
+        if suggested_price <= 0:
+            suggested_price = max(1, int(round(user_mrp * factor)))
+        suggested_price = max(1, min(suggested_price, int(user_mrp), max(1, max_resale_cap)))
+    elif suggested_price < 80:
         suggested_price = 80
 
     discount_pct = int(round((1.0 - factor) * 100))
